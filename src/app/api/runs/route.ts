@@ -1,14 +1,15 @@
 import { provider } from "@/lib/llm";
-import { after, NextResponse } from "next/server";
+import { after, connection, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { newRun, runPipeline } from "@/lib/pipeline";
-import { listRuns, saveRun } from "@/lib/store";
+import { createRun, listRuns } from "@/lib/store";
 import type { Depth } from "@/lib/types";
 
 export const maxDuration = 800;
 
 export async function GET() {
-  const runs = listRuns().map((r) => ({
+  await connection();
+  const runs = (await listRuns()).map((r) => ({
     id: r.id,
     createdAt: r.createdAt,
     status: r.status,
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
   const id = randomUUID().slice(0, 8);
   const run = newRun(id, { productUrl, docsUrl: docsUrl || undefined, feature, buyer, depth });
   run.model = `${provider()!.name} (${provider()!.model})`;
-  saveRun(run);
+  await createRun(run);
   after(() => runPipeline(run));
   return NextResponse.json({ id });
 }

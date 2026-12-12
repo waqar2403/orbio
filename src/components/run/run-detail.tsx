@@ -17,10 +17,10 @@ import { duration, formatDate, hostname, plural } from "@/lib/format";
 import { quoteStats } from "@/lib/stats";
 import { DEPTHS, OLOSTEP_ENDPOINTS, PLATFORM_LABEL, STEPS, type Cluster, type Evidence, type Platform, type Post, type Run } from "@/lib/types";
 import { EmptyState, Notice, StatusBadge, StepIcon } from "./bits";
-import { StoryPost, usePostiz } from "./story-post";
+import { StoryPost } from "./story-post";
 import { OlostepUsageBar } from "./olostep-usage";
 
-const OLOSTEP_PANEL = { title: "What Olostep did", sub: "Completed calls by endpoint and the credits this run used" };
+const OLOSTEP_PANEL = { title: "Research usage", sub: "Olostep calls and credits for this run" };
 
 function useRun(id: string, initial: Run | null) {
   const [run, setRun] = useState<Run | null>(initial);
@@ -49,13 +49,13 @@ function useRun(id: string, initial: Run | null) {
       clearInterval(clock);
     };
   }, [id, initial]);
-  return [run, setRun] as const;
+  // A router refresh carries the newest planner state without losing open story tabs.
+  return [run && initial ? { ...run, postiz: initial.postiz } : run, setRun] as const;
 }
 
 export function RunDetail({ id, initial }: { id: string; initial: Run | null }) {
   const [run, setRun] = useRun(id, initial);
   const router = useRouter();
-  const postiz = usePostiz();
   const [tab, setTab] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -180,7 +180,6 @@ export function RunDetail({ id, initial }: { id: string; initial: Run | null }) 
                   post={run.posts?.find((p) => p.storyId === s.id)}
                   cluster={run.clusters?.find((c) => c.id === s.clusterId)}
                   ev={ev}
-                  postiz={postiz}
                   onPostChange={updatePost}
                 />
               ))}
@@ -208,7 +207,7 @@ export function RunDetail({ id, initial }: { id: string; initial: Run | null }) 
             </section>
           )}
           <section className="grid gap-3">
-            <SectionHead title="Conversations" sub="Everything Olostep found. Open any one to read it where it was said." />
+            <SectionHead title="Conversations" sub="Open a conversation to read the original discussion." />
             <Conversations evidence={evidence} running={run.status === "running"} />
           </section>
         </TabsContent>
@@ -505,7 +504,7 @@ function DeleteDialog({ id, name, onDone, onCancel }: { id: string; name: string
       <DialogHeader>
         <DialogTitle>Delete this run?</DialogTitle>
         <DialogDescription>
-          The research, stories and posts for {name} will be removed from this machine. Drafts already in Postiz stay there. This can&apos;t be undone.
+          This deletes the research, stories, posts and demo planner entries for {name}. This can&apos;t be undone.
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>

@@ -6,7 +6,7 @@ import { listRuns } from "@/lib/store";
 
 async function Shell({ children }: { children: React.ReactNode }) {
   await connection();
-  const runs = listRuns();
+  const runs = await listRuns();
   return (
     <SidebarProvider>
       <AppSidebar running={runs.filter((r) => r.status === "running").length} credits={runs.reduce((n, r) => n + r.credits, 0)} />

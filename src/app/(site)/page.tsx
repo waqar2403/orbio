@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, ExternalLink, ShieldCheck } from "lucide-react";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { ArrowRight, ExternalLink, FileText, Search, ShieldCheck, SquarePen } from "lucide-react";
 import { OrbioLogo, OrbioMark } from "@/components/brand";
 import { DotOrbit } from "@/components/dot-orbit";
 import { EngineGlyph } from "@/components/engine-glyph";
@@ -13,19 +15,16 @@ import type { Platform } from "@/lib/types";
 
 const PRIMARY =
   "inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-[15px] font-medium text-primary-foreground shadow-[0_8px_24px_-8px_rgba(37,99,235,0.6)] transition-transform hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]";
-const SECONDARY =
-  "inline-flex h-11 items-center gap-2 rounded-full border bg-background px-5 text-[15px] font-medium transition-transform hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]";
-
 // The sample run: a real Standard run on Olostep's own Answers API, 12 Dec 2026.
-// Run files live in ./data, which is not in git, so link to the run only where it exists.
+// Link to the sample only when its run is available in this installation.
 const SAMPLE_RUN = "d2716580";
 
 const FEATURES = [
-  ["4 Olostep endpoints", "Maps, Scrape, Search, Answers"],
-  ["6 platforms", "X, Reddit, HN and more"],
-  ["Word for word", "Every quote checked in code"],
-  ["2+ people", "Behind every story"],
-  ["4 formats", "Posts, images, carousels, video"],
+  ["Product facts", "From your site and docs"],
+  ["Public conversations", "On X, Reddit and more"],
+  ["Verified quotes", "Matched to the original text"],
+  ["Shared problems", "Reported by at least two people"],
+  ["Social content", "Posts, images, carousels and video"],
 ];
 
 const SOURCES: [Platform, string][] = [
@@ -43,37 +42,34 @@ const SOURCES: [Platform, string][] = [
   ["reddit", "r/shopify"],
 ];
 
-// Completed Olostep calls in the sample run, by endpoint (the run page shows the same counts).
 const STEPS: EngineStep[] = [
   {
-    endpoint: "Maps",
-    calls: 1,
-    job: "Picks the pages worth reading",
-    detail: "Ranks the pages on your site against the feature, so Orbio reads the most relevant and skips blogs, translations and legal pages.",
+    icon: FileText,
+    source: "Your website",
+    job: "Read the product pages",
+    detail: "Orbio finds the pages and docs that explain your feature. It saves the exact passages that back up each product fact.",
   },
   {
-    endpoint: "Scrape",
-    calls: 15,
-    job: "Reads the source text",
-    detail: "Reads your pages, live X search results and, on Standard and Deep, full HN, Stack Overflow, Indie Hackers and Product Hunt threads.",
+    icon: Search,
+    source: "Public conversations",
+    job: "Find recurring problems",
+    detail: "It searches Reddit, X and other communities for questions, complaints and workarounds that point to the same problem.",
   },
   {
-    endpoint: "Search",
-    calls: 6,
-    job: "Finds the conversations",
-    detail: "Searches Reddit, Hacker News, Stack Overflow, Indie Hackers and Product Hunt for the problem you solve, never your product name.",
+    icon: ShieldCheck,
+    source: "Original sources",
+    job: "Check the evidence",
+    detail: "Orbio matches each quote to the original text and checks the main claim against other sources. If they contradict it, the story stops here.",
   },
   {
-    endpoint: "Answers",
-    calls: 3,
-    job: "Checks each story's key claim",
-    detail: "Looks up the claim on the live web and returns supported, unclear or contradicted, with sources. A contradicted story gets no posts.",
+    icon: SquarePen,
+    source: "X and LinkedIn",
+    job: "Draft the posts",
+    detail: "Orbio pairs verified quotes with facts from your site to show how your feature helps. You get a short post for X and a longer LinkedIn draft.",
   },
 ];
 
 const RUN_STATS: EngineStat[] = [
-  { value: "25", label: "Olostep calls" },
-  { value: "174", label: "Olostep credits" },
   { value: "43", label: "Conversations found" },
   { value: "14/15", label: "Quotes verified" },
   { value: "3", label: "Stories with posts" },
@@ -85,33 +81,29 @@ const FORMAT_ITEMS: FormatItem[] = [
   { name: "Images", line: "A quote image and a proof image, in 16:9, 1:1 and 4:5." },
   { name: "Carousel", line: "5 or 6 slides, with a PDF for LinkedIn." },
   { name: "Video", line: "Under 30 seconds in 4:5, rendered on your machine with ffmpeg." },
-  { name: "Scheduling", line: "Send to X or LinkedIn as a Postiz draft or scheduled post." },
+  { name: "Scheduling", line: "Try drafts and scheduling for X and LinkedIn in the Postiz demo." },
 ];
 
 const FAQ = [
   [
-    "What does Olostep do in Orbio?",
-    "All of the web work. Maps ranks the pages on your site against your feature. Scrape reads those pages, live X search results and, on Standard and Deep, full threads from Hacker News, Stack Overflow, Indie Hackers and Product Hunt. Search finds the conversations. Answers checks each story's key claim. DeepSeek or Claude plans the searches and writes the stories and posts.",
+    "Where does Orbio find conversations?",
+    "Orbio searches public discussions on X, Reddit, Hacker News, Stack Overflow, Indie Hackers and Product Hunt. It looks for the words people use when they describe a problem or ask for help.",
   ],
   [
-    "Will it make up quotes or features?",
-    "No. Code, not the model, checks every quote against the text Olostep returned and every product fact against your own pages, word for word. Anything that does not match is dropped, and posts may only claim facts that passed.",
+    "How does Orbio check quotes and product facts?",
+    "A quote has to match the original conversation word for word. For each product fact, Orbio looks for a matching passage on your site or in your docs. It drops anything it can’t match.",
   ],
   [
-    "What if nobody talks about my problem?",
-    "Orbio says so and writes nothing. A problem needs at least 2 different people before a story is written. A clear no is more useful than a made-up story.",
+    "What if there’s too little evidence?",
+    "At least two people have to describe the same problem before Orbio writes a story about it. If no problem meets that threshold, the run ends with a summary of what Orbio found.",
   ],
   [
     "Does it post for me?",
-    "Not on its own. Connect Postiz and you can send any post to X or LinkedIn as a draft or a scheduled post, with the media you pick. You decide what goes out and when.",
+    "Save a draft or schedule a post for X or LinkedIn with your chosen media. The Postiz demo simulates publishing without sending anything to a live account.",
   ],
   [
     "How long does a run take?",
-    "Quick takes 3 to 5 minutes and 80 to 130 Olostep credits. Standard takes 6 to 9 minutes and 150 to 250 credits. Deep takes 9 to 15 minutes and 300 to 450 credits. Our Standard run on the Olostep Answers API took 7 minutes 40 seconds and 174 credits.",
-  ],
-  [
-    "Why is the sample run about Olostep?",
-    "Orbio's web research runs on Olostep, so we pointed it at Olostep's own Answers API. One Standard run found 43 conversations and 4 problems backed by 2 or more people, then wrote 3 stories with posts and media. Every quote in it links to where it was said.",
+    "A Quick run takes about 3 to 5 minutes and uses 80 to 130 Olostep credits. Standard takes 6 to 9 minutes and 150 to 250 credits. Deep takes 9 to 15 minutes and 300 to 450 credits.",
   ],
 ];
 
@@ -129,8 +121,30 @@ function TwoTone({ a, b, className }: { a: string; b: string; className?: string
   );
 }
 
+function HomeEngine({ sampleHref }: { sampleHref?: string }) {
+  return (
+    <Engine
+      eyebrow="The engine"
+      headlineA="How a conversation"
+      headlineB="becomes a post."
+      body="Tell Orbio which feature to write about and who it’s for. It uses your site for product facts and public conversations for examples of the problem."
+      steps={STEPS}
+      inputLabel="Your product URL"
+      outputLabel="Posts ready for review"
+      runLabel="Results from one Standard run"
+      runHref={sampleHref}
+      stats={RUN_STATS}
+    />
+  );
+}
+
+async function LiveHomeEngine() {
+  await connection();
+  const hasSample = await runExists(SAMPLE_RUN);
+  return <HomeEngine sampleHref={hasSample ? `/runs/${SAMPLE_RUN}` : undefined} />;
+}
+
 export default function Home() {
-  const sampleHref = runExists(SAMPLE_RUN) ? `/runs/${SAMPLE_RUN}` : undefined;
   return (
     <div className="min-h-dvh overflow-x-clip bg-background">
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
@@ -168,30 +182,30 @@ export default function Home() {
               className="surface-engine inline-flex max-w-full items-center gap-2 rounded-full py-1.5 pr-3 pl-2.5 text-xs font-medium shadow-[0_6px_20px_-8px_rgba(5,10,26,0.6)] transition-transform focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
             >
               <EngineGlyph />
-              <span className="truncate">Runs on Olostep: Maps, Scrape, Search, Answers</span>
+              <span>How Orbio works</span>
               <ArrowRight className="size-3 shrink-0 text-white/60" />
             </a>
-            <h1 className="mt-6 text-5xl leading-[0.98] font-semibold tracking-[-0.045em] text-balance sm:text-7xl lg:text-[84px]">
+            <h1 className="mx-auto mt-6 w-fit text-[min(10.6vw,84px)] leading-[0.98] font-semibold tracking-[-0.045em]">
               AI content engine
-              <br />
-              <span className="text-muted-foreground/55">for your startup.</span>
+              <span className="sr-only"> for your startup, SaaS or enterprise</span>
+              <span aria-hidden="true" className="flex whitespace-nowrap text-muted-foreground/55 [contain:inline-size]">
+                for your&nbsp;
+                <span className="grid shrink-0 justify-items-start">
+                  {["startup", "SAAS", "Enterprise"].map((word) => (
+                    <span key={word} className="audience-word">{word}</span>
+                  ))}
+                </span>
+              </span>
             </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-muted-foreground">
-              <span className="font-medium text-foreground">Orbio finds people describing the problem you solve, using live web data from Olostep.</span> It turns their
-              words into posts, images, carousels and videos, and checks every quote and product fact word for word.
+            <p className="mx-auto mt-6 max-w-2xl text-lg text-balance text-muted-foreground">
+              <span className="font-medium text-foreground sm:block">Orbio finds people talking about the problem your product solves.</span>{" "}
+              It checks their quotes and turns them into drafts for X and LinkedIn.
             </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <div className="mt-8">
               <Link href="/research/new" className={PRIMARY}>
                 Start a run <ArrowRight className="size-4" />
               </Link>
-              <Link href={sampleHref ?? "/runs"} className={SECONDARY}>
-                {sampleHref ? "See the Olostep run" : "See your runs"}
-              </Link>
             </div>
-            <p className="mt-5 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-              <ShieldCheck className="size-4 text-brand" /> Every quote links to where it was said
-            </p>
-            <p className="mt-1.5 text-xs text-muted-foreground/80">6 platforms · 4 formats · 3 to 15 minutes a run</p>
           </div>
         </section>
 
@@ -225,26 +239,17 @@ export default function Home() {
         </section>
 
         {/* Engine */}
-        <Engine
-          eyebrow="The engine"
-          headlineA="The engine runs on Olostep."
-          headlineB="Not on the model's memory."
-          body="Olostep does the web work in every run: it reads your site, finds the conversations and checks each story's key claim. DeepSeek or Claude plans the searches and writes. Code checks every quote and fact against the text Olostep returned, word for word."
-          steps={STEPS}
-          inputLabel="Your product URL"
-          outputLabel="Posts, images, carousels, video"
-          runLabel="Our last Standard run, pointed at Olostep's own Answers API"
-          runHref={sampleHref}
-          stats={RUN_STATS}
-        />
+        <Suspense fallback={<HomeEngine />}>
+          <LiveHomeEngine />
+        </Suspense>
 
         {/* Research */}
         <section id="research" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-24 text-center sm:px-8 sm:py-32">
           <Eyebrow>Research</Eyebrow>
-          <TwoTone a="Search the problem." b="Never your product name." className="mt-3" />
+          <TwoTone a="What do buyers ask" b="before they find you?" className="mt-3" />
           <p className="mx-auto mt-5 max-w-2xl text-lg text-pretty text-muted-foreground">
-            Buyers talk about the problem before they know your product exists. Orbio plans searches from four angles: the pain, the workarounds, complaints
-            about alternatives and how-to questions. On Deep, a second round uses the exact phrases people wrote.
+            Orbio searches for complaints, workarounds, questions and frustrations with other products. A Deep run uses phrases from those conversations
+            for a second round of searches.
           </p>
           <div className="mt-12 text-left">
             <QueryPlan />
@@ -255,10 +260,10 @@ export default function Home() {
         <section id="checks" className="scroll-mt-20 border-y bg-muted/40">
           <div className="mx-auto max-w-6xl px-5 py-24 text-center sm:px-8 sm:py-32">
             <Eyebrow>Checks</Eyebrow>
-            <TwoTone a="No made-up quotes." b="No made-up features." className="mt-3" />
+            <TwoTone a="See the sources" b="behind each post." className="mt-3" />
             <p className="mx-auto mt-5 max-w-2xl text-lg text-pretty text-muted-foreground">
-              Code, not the model, checks every quote and product fact. A quote stays only if it appears word for word in its source. Posts can only claim facts
-              quoted on your own pages, and a problem needs at least 2 different people before Orbio writes a story.
+              Orbio checks quotes against public conversations and product facts against your own pages. At least two people have to describe the same
+              problem before it becomes a story.
             </p>
             <div className="mt-12 text-left">
               <Compare />
@@ -268,7 +273,7 @@ export default function Home() {
 
         {/* Quote */}
         <section aria-label="A quote from the sample run" className="mx-auto max-w-4xl px-5 py-24 text-center sm:px-8 sm:py-32">
-          <p className="text-sm text-muted-foreground">Found with Olostep in a real run, quoted word for word</p>
+          <p className="text-sm text-muted-foreground">A verified quote from the sample run</p>
           <blockquote className="mt-6 text-3xl leading-snug font-medium tracking-tight text-balance sm:text-[40px]">
             &ldquo;Building an agent that needs live web data, the fetch part keeps killing it&rdquo;
           </blockquote>
@@ -321,9 +326,9 @@ export default function Home() {
           <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[32px] bg-brand px-8 py-16 text-center text-brand-foreground sm:py-24">
             <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle,rgba(255,255,255,0.25)_1.3px,transparent_1.8px)] [background-size:14px_14px] [mask-image:radial-gradient(ellipse_at_center,transparent_30%,black_85%)]" />
             <OrbioMark className="relative mx-auto size-12" tone="dark" />
-            <h2 className="relative mt-6 text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl">Point Orbio at your startup.</h2>
+            <h2 className="relative mt-6 text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl">Start with one feature.</h2>
             <p className="relative mx-auto mt-3 max-w-lg text-pretty text-brand-foreground/80">
-              Add your website and one feature. Orbio finds people with the problem, checks every quote and makes the posts and media. A run takes 3 to 15 minutes.
+              Share your website and tell Orbio who the feature helps. See how people describe the problem in their own words.
             </p>
             <Link
               href="/research/new"
@@ -340,7 +345,7 @@ export default function Home() {
           <div>
             <OrbioLogo />
             <p className="mt-3 max-w-sm text-muted-foreground">
-              The AI content engine for your startup. Every quote and product fact comes from the live web through Olostep.
+              Orbio turns public conversations into posts for X and LinkedIn.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-x-12 gap-y-2 text-muted-foreground">
@@ -348,12 +353,11 @@ export default function Home() {
             <a href="#engine" className="hover:text-foreground">Engine</a>
             <Link href="/research/new" className="hover:text-foreground">New research</Link>
             <a href="#formats" className="hover:text-foreground">Formats</a>
-            <Link href="/posts" className="hover:text-foreground">Posts</Link>
+            <Link href="/planner" className="hover:text-foreground">Planner</Link>
             <a href="#faq" className="hover:text-foreground">FAQ</a>
           </div>
           <p className="text-xs text-muted-foreground md:col-span-2">
-            Web research and claim checks by Olostep Maps, Scrape, Search and Answers. Writing by DeepSeek or Claude. Drafts and scheduled posts through Postiz.
-            Built for the Agents at Work hackathon.
+            Web research by Olostep. Writing by DeepSeek or Claude. Scheduling in the Postiz demo. Built for the Agents at Work hackathon.
           </p>
         </div>
       </footer>

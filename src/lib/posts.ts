@@ -1,12 +1,18 @@
 import { hostname } from "./format";
+import { postProfiles } from "./post-profiles";
+import { deliveryFor } from "./postiz";
 import type { Platform, Run } from "./types";
-import type { PostItem } from "@/components/post-preview";
 
-// Flatten runs into post items, newest run first.
-export function postItems(runs: Run[]): PostItem[] {
+// Keep the run ID as the grouping key even for repeated research on the same product.
+export function postGroups(runs: Run[]) {
   return runs.flatMap((r) => {
+    const posts = (r.posts ?? []).filter((post) => !post.rejected);
+    if (!posts.length || r.status === "running") return [];
     const ev = new Map((r.evidence ?? []).map((e) => [e.id, e]));
-    return (r.posts ?? []).map((p) => {
+    const domain = hostname(r.input.productUrl);
+    const product = r.brief?.name ?? domain;
+    const profiles = postProfiles(r.input.productUrl);
+    const items = posts.map((p) => {
       const story = r.stories?.find((s) => s.id === p.storyId);
       const cluster = r.clusters?.find((c) => c.id === story?.clusterId);
       const sources = (cluster?.quotes ?? [])
@@ -16,20 +22,24 @@ export function postItems(runs: Run[]): PostItem[] {
       return {
         key: `${r.id}-${p.storyId}`,
         runId: r.id,
-        product: r.brief?.name ?? hostname(r.input.productUrl),
-        domain: hostname(r.input.productUrl),
+        storyId: p.storyId,
+        product,
+        domain,
+        profiles,
         storyTitle: story?.title ?? p.cardHeadline,
         people: cluster?.people ?? 0,
         sources,
         x: p.x,
         linkedin: p.linkedin,
         link: p.link,
-        card: `/api/card/${r.id}/${p.storyId}`,
         headline: p.cardHeadline,
-        rejected: p.rejected,
-        sent: Object.keys(r.postiz ?? {}).some((k) => k.startsWith(`${p.storyId}:`)),
-        createdAt: r.createdAt,
+        media: p.media,
+        deliveries: { x: deliveryFor(r, p.storyId, "x"), linkedin: deliveryFor(r, p.storyId, "linkedin") },
       };
     });
+    return [{ id: r.id, product, feature: r.input.feature, createdAt: r.createdAt, items }];
   });
 }
+
+export type PostGroup = ReturnType<typeof postGroups>[number];
+export type PostItem = PostGroup["items"][number];

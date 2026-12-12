@@ -26,7 +26,7 @@ export async function GET(req: Request, ctx: Ctx) {
 // POST: render (or re-render) the video in the background.
 export async function POST(_req: Request, ctx: Ctx) {
   const { id, story } = await ctx.params;
-  const run = valid(id, story) ? loadRun(id) : null;
+  const run = valid(id, story) ? await loadRun(id) : null;
   if (!run?.posts?.some((p) => p.storyId === story)) return NextResponse.json({ error: "No post for this story" }, { status: 404 });
   startVideo(run, story);
   return NextResponse.json(videoStatus(id, story));

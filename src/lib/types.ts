@@ -110,6 +110,16 @@ export type Story = {
 export type MediaKind = "quote" | "proof" | "carousel" | "video";
 export type MediaChoice = { kind: MediaKind; size?: "landscape" | "square" | "portrait" };
 
+export type Net = "x" | "linkedin";
+export type DemoDelivery = {
+  net: Net;
+  status: "draft" | "scheduled" | "published";
+  at: number;
+  publishAt?: number;
+  content: string;
+  media: MediaChoice;
+};
+
 export type Post = {
   storyId: string;
   x: string;
@@ -132,7 +142,7 @@ export const STEPS: { id: StepId; label: string }[] = [
   { id: "discover", label: "Find real conversations" },
   { id: "judge", label: "Judge the evidence" },
   { id: "stories", label: "Write user stories" },
-  { id: "verify", label: "Check claims with Olostep Answers" },
+  { id: "verify", label: "Check claims against sources" },
   { id: "posts", label: "Write the posts" },
 ];
 
@@ -166,5 +176,6 @@ export type Run = {
   abstainReason?: string;
   stories?: Story[];
   posts?: Post[];
-  postiz?: Record<string, { status: string; at: number; detail?: string }>;
+  // Retain older receipts alongside local demo entries.
+  postiz?: Record<string, DemoDelivery | { status: string; at: number; detail?: string }>;
 };

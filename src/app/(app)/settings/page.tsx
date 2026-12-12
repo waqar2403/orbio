@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { provider } from "@/lib/llm";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -8,13 +9,12 @@ import { BrandIcon } from "@/components/platform-icon";
 import type { BrandId } from "@/lib/brand-icons";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const LOGO: Record<string, BrandId | undefined> = { DEEPSEEK_API_KEY: "deepseek", ANTHROPIC_API_KEY: "claude", POSTIZ_API_KEY: "postiz" };
+const LOGO: Record<string, BrandId | undefined> = { DEEPSEEK_API_KEY: "deepseek", ANTHROPIC_API_KEY: "claude" };
 
 const SERVICES = [
   { env: "OLOSTEP_API_KEY", name: "Olostep", role: "Reads product pages, searches X, Reddit, Hacker News and more, and checks claims with Answers.", required: true, where: "olostep.com dashboard, API keys" },
   { env: "DEEPSEEK_API_KEY", name: "DeepSeek", role: "Plans searches, groups problems, writes stories and posts. Used when no Claude key is set.", required: false, where: "platform.deepseek.com, API keys" },
   { env: "ANTHROPIC_API_KEY", name: "Claude", role: "Same job as DeepSeek. Takes over when its key is set.", required: false, where: "platform.claude.com, API keys" },
-  { env: "POSTIZ_API_KEY", name: "Postiz", role: "Saves posts as drafts on your connected X and LinkedIn accounts.", required: false, where: "Postiz, Settings, Public API" },
 ];
 
 async function Connections() {
@@ -57,6 +57,19 @@ async function Connections() {
           </li>
         );
       })}
+      <li className="grid gap-3 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="grid size-7 place-items-center rounded-md border bg-background">
+              <BrandIcon id="postiz" className="size-4" />
+            </span>
+            <span className="font-medium">Postiz</span>
+            <Badge variant="secondary">Demo</Badge>
+          </div>
+          <p className="mt-0.5 text-sm text-muted-foreground">Try drafts, scheduling and publishing for X and LinkedIn. Nothing goes live.</p>
+        </div>
+        <Link href="/planner" className="text-sm font-medium text-brand hover:underline">Open planner</Link>
+      </li>
     </ul>
   );
 }

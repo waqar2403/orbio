@@ -20,7 +20,7 @@ You give Orbio your product website, an optional docs or feature page, the featu
 6. **Check claims with Olostep Answers.** Each story's key claim is checked on the live web and comes back supported, unclear or contradicted, with sources. A contradicted story gets no posts.
 7. **Write the posts.** One X post (it fits 280 characters with the link) and one LinkedIn post per story, each with a link tagged by story.
 
-From the run page you can then make a quote image, a proof image, a carousel and a short video from the same checked quotes, and send any post to X or LinkedIn through Postiz as a draft or a scheduled post.
+From the run page you can then make a quote image, a proof image, a carousel and a short video from the same checked quotes, and try the Postiz demo for X and LinkedIn.
 
 To try it fast, open **New research** and click **Use the Olostep example**.
 
@@ -66,7 +66,7 @@ No stock photos and no AI generated pictures.
 
 ## Run it locally
 
-You need Node.js 20.9 or later, an Olostep API key, and a DeepSeek or Anthropic API key. ffmpeg is needed for videos (`brew install ffmpeg`), and a Postiz API key for posting.
+You need Node.js 20.19 or later, an Olostep API key, and a DeepSeek or Anthropic API key. ffmpeg is needed for videos (`brew install ffmpeg`).
 
 ```bash
 npm install
@@ -81,12 +81,23 @@ Open http://localhost:3000.
 | `OLOSTEP_API_KEY` | yes | All web research and claim checks. |
 | `DEEPSEEK_API_KEY` or `ANTHROPIC_API_KEY` | one of them | The writing model. Claude (`claude-opus-5-5`) is used when `ANTHROPIC_API_KEY` is set. |
 | `DEEPSEEK_MODEL` | no | Defaults to `deepseek-v4-pro`. |
-| `POSTIZ_API_KEY` | no | Sends posts to X and LinkedIn as drafts or scheduled posts. |
-| `POSTIZ_API_URL` | no | Defaults to `https://api.postiz.com/public/v1`. |
+
+## Postiz demo
+
+Choose a research run on Overview and select X or LinkedIn. Use **Send** to save a draft, schedule a time or simulate publishing now. **Planner** shows a monthly or weekly calendar in your browser’s time zone. Click a date or drag an unscheduled post onto the calendar to pick a time. Filter by research run or open a calendar entry to review it. You can change the schedule, move an entry back to drafts or remove it to reset the demo. Scheduled entries appear as published once their time passes, even after restarting the app.
+
+Each run stores a snapshot of the text, link and media selection per story and network. No Postiz key, OAuth or MCP connection is needed. Nothing is uploaded to Postiz or published to a social account.
 
 ## Data
 
-There is no database. Each run is a JSON file in `data/runs/`, and rendered videos are saved in `data/media/`. The `data/` folder is not in git.
+Orbio stores runs in Supabase Postgres when `DATABASE_URL` is set. For local development without a database, it stores them as JSON in `data/runs/`. Rendered videos are saved in `data/media/`.
+
+### Move local runs to Supabase
+
+1. Let active runs finish and stop the app.
+2. In your Supabase project's **Connect** dialog, copy the **Session pooler** connection string into `DATABASE_URL` in `.env.local`. Replace the password placeholder and append `?sslmode=verify-full` if the string has no TLS setting. Keep this variable on the server.
+3. Run `npm run db:migrate` to create `orbio.runs` and import the run files. Existing database records take precedence when IDs match. The original files are kept as a backup.
+4. Start the app with `npm run dev`. The research dashboard and run APIs will use Supabase.
 
 ## Project layout
 
@@ -96,18 +107,18 @@ There is no database. Each run is a JSON file in `data/runs/`, and rendered vide
 | `src/lib/pipeline.ts` | The seven run steps |
 | `src/lib/xposts.ts` | Turns Olostep's X search markdown into posts |
 | `src/lib/visuals.tsx`, `src/lib/video.ts` | Images, carousel slides and video |
-| `src/lib/postiz.ts` | Postiz client |
-| `src/lib/store.ts` | Run storage (JSON files) |
+| `src/lib/postiz.ts` | Local Postiz demo channels and scheduling |
+| `src/lib/store.ts` | Run storage in Supabase Postgres or local JSON |
 | `src/app/api/` | Routes for runs, media and Postiz |
 | `src/app/(site)/` | Home page |
-| `src/app/(app)/` | Dashboard, research runs, posts, settings |
+| `src/app/(app)/` | Overview, research runs, planner, settings |
 
 ## Stack
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4 and shadcn/ui. Writing with DeepSeek or Claude. Images with `next/og`, PDFs with pdf-lib, video with ffmpeg. Posting through Postiz. Platform logos from Simple Icons (CC0).
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4 and shadcn/ui. Writing with DeepSeek or Claude. Images with `next/og`, PDFs with pdf-lib, video with ffmpeg. Simulated publishing in the Postiz demo. Platform logos from Simple Icons (CC0).
 
 ## Known limits
 
 - Reddit threads are not read in full. On our Olostep account, Reddit scrapes need approval, so Reddit quotes come from search results.
-- Posting is manual: you send each post to Postiz from the run page. Automatic posting after a run is not built yet.
-- Runs are stored as local JSON files, so Orbio runs on one machine.
+- Publishing is simulated. Deleting a research run also removes its planner entries.
+- Rendered videos are stored on the machine that creates them.

@@ -1,42 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarClock, Check, ChevronDown, Copy, ExternalLink, Loader2, Pencil, Send, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, Loader2, Pencil, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BrandIcon, PlatformIcon, PlatformStack } from "@/components/platform-icon";
 import { cn } from "@/lib/utils";
 import { cleanQuote, hostname, plural, tidy, X_LIMIT, xLength } from "@/lib/format";
+import { deliveryFor } from "@/lib/postiz";
+import { PLATFORM_LABEL, type Cluster, type Evidence, type Net, type Post, type Run, type Story } from "@/lib/types";
+import { PostizMenu } from "../postiz-menu";
 import { MediaPanel } from "./media-panel";
-
-// What Postiz attaches, matching api/postiz (the quote image when nothing was chosen).
-const MEDIA_NAME: Record<MediaKind, string> = { quote: "quote image", proof: "proof image", carousel: "carousel", video: "video" };
-import { PLATFORM_LABEL, type Cluster, type Evidence, type MediaKind, type Post, type Run, type Story } from "@/lib/types";
-
-export type Channel = { id: string; name: string; identifier: string };
-export type PostizState = { configured: boolean; integrations: Channel[]; error?: string } | null;
-
-export function usePostiz(): PostizState {
-  const [state, setState] = useState<PostizState>(null);
-  useEffect(() => {
-    let live = true;
-    fetch("/api/postiz")
-      .then((r) => r.json())
-      .then((d) => live && setState(d))
-      .catch(() => live && setState({ configured: false, integrations: [] }));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return state;
-}
-
-type Net = "x" | "linkedin";
 
 export function StoryPost(props: {
   n: number;
@@ -45,18 +21,18 @@ export function StoryPost(props: {
   post?: Post;
   cluster?: Cluster;
   ev: Map<string, Evidence>;
-  postiz: PostizState;
   onPostChange: (p: Post) => void;
 }) {
-  const { n, run, story, post, cluster, ev, postiz, onPostChange } = props;
-  const [net, setNet] = useState<Net>("x");
+  const { n, run, story, post, cluster, ev, onPostChange } = props;
+  const params = useSearchParams();
+  const [net, setNet] = useState<Net>(params.get("network") === "linkedin" ? "linkedin" : "x");
   const check = story.checks[0];
   const quotes = (cluster?.quotes ?? []).filter((q) => q.verified);
   const platforms = quotes.map((q) => ev.get(q.evidenceId)?.platform).filter((p): p is NonNullable<typeof p> => !!p);
   const name = run.brief?.name ?? hostname(run.input.productUrl);
 
   return (
-    <article className="overflow-hidden rounded-2xl border bg-card shadow-[0_1px_2px_rgba(3,7,18,0.04)]">
+    <article id={`post-${story.id}`} className="scroll-mt-20 overflow-hidden rounded-2xl border bg-card shadow-[0_1px_2px_rgba(3,7,18,0.04)]">
       <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 sm:px-6">
         <div className="flex min-w-0">
           <div className="min-w-0">
@@ -80,7 +56,7 @@ export function StoryPost(props: {
       <div className="grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
         <div className="grid min-w-0 grid-cols-1 content-start gap-6">
           {post ? (
-            <PostEditor run={run} post={post} net={net} setNet={setNet} postiz={postiz} onPostChange={onPostChange} />
+            <PostEditor run={run} post={post} net={net} setNet={setNet} onPostChange={onPostChange} />
           ) : (
             <p className="text-sm text-muted-foreground">No post for this story.</p>
           )}
@@ -122,7 +98,7 @@ export function StoryPost(props: {
           <div className="grid content-start gap-6 text-sm">
             {check && (
               <div>
-                <h5 className="text-xs font-medium text-muted-foreground">Key claim, checked with Olostep Answers</h5>
+                <h5 className="text-xs font-medium text-muted-foreground">Key claim and sources</h5>
                 <p className="mt-1.5">{check.claim}</p>
                 {check.note && <p className="mt-1 text-muted-foreground">{check.note}</p>}
                 <ul className="mt-2 grid gap-0.5">
@@ -225,14 +201,12 @@ function PostEditor({
   post,
   net,
   setNet,
-  postiz,
   onPostChange,
 }: {
   run: Run;
   post: Post;
   net: Net;
   setNet: (n: Net) => void;
-  postiz: PostizState;
   onPostChange: (p: Post) => void;
 }) {
   const value = net === "x" ? post.x : post.linkedin;
@@ -349,126 +323,19 @@ function PostEditor({
               </Button>
             )}
             <div className="ml-auto">
-              <SendMenu run={run} post={post} net={net} postiz={postiz} />
+              <PostizMenu
+                key={net}
+                runId={run.id}
+                storyId={post.storyId}
+                net={net}
+                media={post.media}
+                entry={deliveryFor(run, post.storyId, net)}
+                disabled={!!post.rejected || run.status === "running"}
+              />
             </div>
           </>
         )}
       </div>
     </section>
-  );
-}
-
-const tooSoon = (local: string) => new Date(local).getTime() < Date.now() + 60_000;
-function tomorrowTen() {
-  const d = new Date(Date.now() + 24 * 3600_000);
-  const pad = (x: number) => String(x).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T10:00`;
-}
-
-function SendMenu({ run, post, net, postiz }: { run: Run; post: Post; net: Net; postiz: PostizState }) {
-  const [busy, setBusy] = useState(false);
-  const [dialog, setDialog] = useState(false);
-  const [when, setWhen] = useState(tomorrowTen);
-  const [sent, setSent] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      Object.entries(run.postiz ?? {})
-        .filter(([k]) => k.startsWith(`${post.storyId}:`))
-        .map(([k, v]) => [k.split(":")[1], v.status]),
-    ),
-  );
-  const channels = (postiz?.integrations ?? []).filter((c) => (net === "x" ? c.identifier === "x" : c.identifier.startsWith("linkedin")));
-  const channel = channels[0];
-  const done = channel && sent[channel.id];
-
-  async function send(type: "draft" | "schedule") {
-    if (!channel) return;
-    if (type === "schedule" && tooSoon(when)) return toast.error("Pick a time in the future");
-    setBusy(true);
-    try {
-      const res = await fetch("/api/postiz", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ runId: run.id, storyId: post.storyId, integrationId: channel.id, type, date: type === "schedule" ? new Date(when).toISOString() : undefined }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Postiz didn't accept the post");
-      setSent((s) => ({ ...s, [channel.id]: data.status }));
-      setDialog(false);
-      toast.success(`${data.status} in Postiz`);
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (done)
-    return (
-      <span className="inline-flex items-center gap-1.5 text-sm text-brand">
-        <Check className="size-4" /> {done}
-      </span>
-    );
-
-  const label = net === "x" ? "X" : "LinkedIn";
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button size="sm" disabled={busy || !!post.rejected}>
-            {busy ? <Loader2 className="animate-spin" /> : <Send />} Send <ChevronDown className="opacity-70" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
-          {!postiz ? (
-            <DropdownMenuLabel className="font-normal text-muted-foreground">Checking Postiz…</DropdownMenuLabel>
-          ) : !postiz.configured ? (
-            <>
-              <DropdownMenuLabel className="font-normal text-muted-foreground">Postiz isn&apos;t connected yet.</DropdownMenuLabel>
-              <DropdownMenuItem asChild>
-                <Link href="/settings">Connect Postiz in Settings</Link>
-              </DropdownMenuItem>
-            </>
-          ) : !channel ? (
-            <DropdownMenuLabel className="font-normal text-muted-foreground">Connect a {label} account in Postiz first.</DropdownMenuLabel>
-          ) : (
-            <>
-              <DropdownMenuLabel className="flex items-center gap-2 font-normal text-muted-foreground">
-                <BrandIcon id={net} className="size-3.5" /> {channel.name}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => send("draft")}>
-                <Send /> Save as draft in Postiz
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setDialog(true)}>
-                <CalendarClock /> Schedule…
-              </DropdownMenuItem>
-            </>
-          )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => copyText(`${net === "x" ? post.x : post.linkedin}\n\n${post.link}`, `${label} post`)}>
-            <Copy /> Copy and post it yourself
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Dialog open={dialog} onOpenChange={setDialog}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Schedule on {label}</DialogTitle>
-            <DialogDescription>
-              Postiz publishes it to {channel?.name} at this time, with the {MEDIA_NAME[post.media?.kind ?? "quote"]}.
-            </DialogDescription>
-          </DialogHeader>
-          <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} aria-label="Publish time" />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialog(false)} disabled={busy}>
-              Cancel
-            </Button>
-            <Button onClick={() => send("schedule")} disabled={busy}>
-              {busy && <Loader2 className="animate-spin" />} Schedule
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }

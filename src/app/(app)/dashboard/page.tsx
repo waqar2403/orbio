@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { ArrowRight, ChevronRight, Search } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronRight, Search } from "lucide-react";
 import { NewResearchButton } from "@/components/app-sidebar";
 import { PageBody, PageHeader } from "@/components/page-header";
 import { PlatformStack } from "@/components/platform-icon";
@@ -10,16 +10,16 @@ import { StatusBadge } from "@/components/run/bits";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate, hostname, plural } from "@/lib/format";
-import { postItems } from "@/lib/posts";
+import { postGroups } from "@/lib/posts";
 import { overview } from "@/lib/stats";
 import { listRuns } from "@/lib/store";
 import { STEPS } from "@/lib/types";
 
 async function Dashboard() {
   await connection();
-  const runs = listRuns();
+  const runs = await listRuns();
   const o = overview(runs);
-  const ready = postItems(runs).filter((p) => !p.rejected);
+  const groups = postGroups(runs);
   const running = runs.filter((r) => r.status === "running");
 
   if (!runs.length) {
@@ -30,8 +30,7 @@ async function Dashboard() {
         </span>
         <h2 className="mt-4 text-xl font-semibold tracking-tight">Start your first run</h2>
         <p className="mt-2 max-w-md text-muted-foreground">
-          Add your website, one feature and who buys it. Orbio searches the live web with Olostep for people describing the problem, then makes posts and media
-          from what they said.
+          Share your website, one feature and who it helps. Orbio finds conversations about the problem, checks the quotes and drafts posts for X and LinkedIn.
         </p>
         <Button asChild className="mt-6">
           <Link href="/research/new">New research</Link>
@@ -64,23 +63,11 @@ async function Dashboard() {
         );
       })}
 
-      <section className="grid grid-cols-1 gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">Ready to post</h2>
-            <p className="text-sm text-muted-foreground">
-              {ready.length
-                ? `${plural(ready.length, "post")} written from what real people said. Every quote matched its source.`
-                : "No posts ready yet. They appear when a run finds a problem 2 or more people raised."}
-            </p>
-          </div>
-          {ready.length > 2 && (
-            <Link href="/posts" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-              All {ready.length} posts <ArrowRight className="size-3.5" />
-            </Link>
-          )}
-        </div>
-        {ready.length > 0 && <ReadyPosts items={ready.slice(0, 2)} />}
+      <section className="grid min-w-0 grid-cols-1 gap-4">
+        <h2 className="text-lg font-semibold tracking-tight">Posts by research</h2>
+        {groups.length ? <ReadyPosts groups={groups} /> : (
+          <p className="text-sm text-muted-foreground">Your posts will appear here once a research run has posts ready to review.</p>
+        )}
       </section>
 
       <section className="grid grid-cols-1 gap-3">
@@ -135,7 +122,10 @@ export default function OverviewPage() {
     <>
       <PageHeader trail={[{ label: "Overview" }]} actions={<NewResearchButton />} />
       <PageBody>
-        <h1 className="mb-8 text-2xl font-semibold tracking-tight">Overview</h1>
+        <div className="mb-6 flex items-center justify-between">
+          <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+          <Button asChild variant="outline"><Link href="/planner"><CalendarDays /> Planner</Link></Button>
+        </div>
         <Suspense
           fallback={
             <div className="grid gap-5 md:grid-cols-2">

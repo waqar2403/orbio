@@ -1,34 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowUpRight, Copy } from "lucide-react";
+import { Suspense, use, useState } from "react";
+import { Copy, Pencil } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { BrandIcon, PlatformStack } from "@/components/platform-icon";
 import { cn } from "@/lib/utils";
-import { X_LIMIT, xLength } from "@/lib/format";
-import type { Platform } from "@/lib/types";
+import { mediaPreview, postHref, X_LIMIT, xLength } from "@/lib/format";
+import type { PostProfile } from "@/lib/post-profiles";
+import type { DemoDelivery, Net } from "@/lib/types";
+import type { PostItem } from "@/lib/posts";
+import { PostizMenu } from "./postiz-menu";
 import { copy } from "./run/bits";
-
-export type PostItem = {
-  key: string;
-  runId: string;
-  product: string;
-  domain: string;
-  storyTitle: string;
-  people: number;
-  sources: Platform[];
-  x: string;
-  linkedin: string;
-  link: string;
-  card: string;
-  headline: string;
-  rejected?: string;
-  sent: boolean;
-  createdAt: number;
-};
-
-export type Net = "x" | "linkedin";
 
 export function NetToggle({ value, onChange }: { value: Net; onChange: (n: Net) => void }) {
   return (
@@ -52,15 +36,54 @@ export function NetToggle({ value, onChange }: { value: Net; onChange: (n: Net) 
   );
 }
 
-// A post shown the way it will look in the feed, with its proof and one action.
-export function PostPreview({ item, net }: { item: PostItem; net: Net }) {
-  const [expanded, setExpanded] = useState(false);
-  const text = net === "x" ? item.x : item.linkedin;
-  const long = net === "linkedin" && text.length > 420;
+type AuthorProps = { item: PostItem; net: Net };
+
+function Author({ item, net, profile }: AuthorProps & { profile?: PostProfile }) {
+  const placeholder = net === "x" ? `@${item.domain.split(".")[0]}` : item.domain;
+  const identity = (
+    <>
+      <Avatar key={net} className="size-9 after:hidden">
+        {profile?.picture && <AvatarImage src={profile.picture} alt="" referrerPolicy="no-referrer" />}
+        <AvatarFallback className="bg-brand-soft text-sm font-semibold text-brand-ink">
+          {item.product.charAt(0).toUpperCase()}
+        </AvatarFallback>
+      </Avatar>
+      <span className="min-w-0 leading-tight">
+        <span className="block truncate text-sm font-semibold">{profile?.name ?? item.product}</span>
+        <span className="block truncate text-xs text-muted-foreground">{profile?.username ? `@${profile.username}` : placeholder}</span>
+      </span>
+    </>
+  );
+  const classes = "flex min-w-0 items-center gap-2.5";
+  return profile?.url ? (
+    <a href={profile.url} target="_blank" rel="noreferrer" className={`${classes} hover:underline`}>
+      {identity}
+    </a>
+  ) : (
+    <div className={classes}>{identity}</div>
+  );
+}
+
+function ProfileAuthor({ item, net }: AuthorProps) {
+  const profiles = use(item.profiles);
+  return <Author item={item} net={net} profile={profiles[net]} />;
+}
+
+export function PostGrid({ items, net }: { items: PostItem[]; net: Net }) {
   return (
-    <article className={cn("flex min-w-0 flex-col rounded-2xl border bg-card", item.rejected && "opacity-80")}>
+    <div className={cn("grid grid-cols-1 gap-5", items.length > 1 && "md:grid-cols-2", items.length === 3 && "2xl:grid-cols-3")}>
+      {items.map((item) => <PostPreview key={item.key} item={item} net={net} wide={items.length === 1} />)}
+    </div>
+  );
+}
+
+function PostPreview({ item, net, wide }: { item: PostItem; net: Net; wide: boolean }) {
+  const href = postHref(item.runId, item.storyId, net);
+  const text = item[net];
+  return (
+    <article className="flex min-w-0 flex-col rounded-2xl border bg-card">
       <div className="flex items-center justify-between gap-3 border-b px-4 py-2.5 text-xs text-muted-foreground">
-        <Link href={`/runs/${item.runId}`} className="min-w-0 truncate hover:text-foreground">
+        <Link href={href} className="min-w-0 truncate hover:text-foreground">
           {item.storyTitle}
         </Link>
         <span className="inline-flex shrink-0 items-center gap-1.5" title={`${item.people} people raised this`}>
@@ -69,15 +92,41 @@ export function PostPreview({ item, net }: { item: PostItem; net: Net }) {
         </span>
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 p-4">
+      <PostBody item={item} net={net} wide={wide} />
+      <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
+        <Button size="sm" variant="outline" onClick={() => copy(`${text}\n\n${item.link}`, net === "x" ? "X post" : "LinkedIn post")}>
+          <Copy /> Copy
+        </Button>
+        <Button size="sm" variant="ghost" asChild>
+          <Link href={href}><Pencil /> Edit</Link>
+        </Button>
+        <span className="ml-auto hidden font-mono text-xs tabular-nums text-muted-foreground sm:inline">
+          {net === "x" ? `${xLength(item.x)}/${X_LIMIT}` : `${text.trim().split(/\s+/).length} words`}
+        </span>
+        <div className="ml-auto sm:ml-1">
+          <PostizMenu key={net} net={net} runId={item.runId} storyId={item.storyId} entry={item.deliveries[net]} media={item.media} />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+// Calendar details show the saved text and attachment even after a later edit.
+export function PostBody({ item, net, wide, entry }: AuthorProps & { wide?: boolean; entry?: DemoDelivery }) {
+  const [expanded, setExpanded] = useState(false);
+  const media = entry?.media ?? item.media;
+  const card = mediaPreview(item.runId, item.storyId, media);
+  const saved = entry?.content.lastIndexOf("\n\n") ?? -1;
+  const text = entry && saved >= 0 ? entry.content.slice(0, saved) : item[net];
+  const link = entry && saved >= 0 ? entry.content.slice(saved + 2) : item.link;
+  const long = net === "linkedin" && text.length > 420;
+  return (
+    <div className={cn("grid flex-1 grid-cols-1 content-between gap-3 p-4", wide && "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:gap-6 lg:p-5")}>
+      <div className="grid min-w-0 grid-cols-1 gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-semibold text-brand-ink">
-            {item.product.charAt(0).toUpperCase()}
-          </span>
-          <div className="min-w-0 leading-tight">
-            <div className="truncate text-sm font-semibold">{item.product}</div>
-            <div className="truncate text-xs text-muted-foreground">{net === "x" ? `@${item.domain.split(".")[0]}` : item.domain}</div>
-          </div>
+          <Suspense fallback={<Author item={item} net={net} />}>
+            <ProfileAuthor item={item} net={net} />
+          </Suspense>
           <BrandIcon id={net} className="ml-auto size-4" title={net === "x" ? "X post" : "LinkedIn post"} />
         </div>
 
@@ -87,30 +136,14 @@ export function PostPreview({ item, net }: { item: PostItem; net: Net }) {
             {expanded ? "Show less" : "…see more"}
           </button>
         )}
-        <span className="truncate font-mono text-xs text-brand">{item.link.replace(/^https?:\/\/(www\.)?/, "")}</span>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={item.card} alt={`Image card: ${item.headline}`} loading="lazy" className="aspect-[16/9] w-full rounded-xl border bg-muted object-cover" />
+        <span className="truncate font-mono text-xs text-brand">{link.replace(/^https?:\/\/(www\.)?/, "")}</span>
       </div>
-
-      <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
-        {item.rejected ? (
-          <span className="text-xs text-warn">Held back: {item.rejected}</span>
-        ) : (
-          <>
-            <Button size="sm" variant="outline" onClick={() => copy(`${text}\n\n${item.link}`, net === "x" ? "X post" : "LinkedIn post")}>
-              <Copy /> Copy
-            </Button>
-            <Button size="sm" variant="ghost" asChild>
-              <Link href={`/runs/${item.runId}`}>
-                Edit or send <ArrowUpRight />
-              </Link>
-            </Button>
-          </>
-        )}
-        <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">
-          {item.sent ? "In Postiz" : net === "x" ? `${xLength(item.x)}/${X_LIMIT}` : `${text.trim().split(/\s+/).length} words`}
-        </span>
-      </div>
-    </article>
+      {media?.kind === "video" ? (
+        <video src={card} preload="metadata" controls className="aspect-[16/9] w-full rounded-xl border bg-muted" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={card} alt={`Image card: ${item.headline}`} loading="lazy" className="aspect-[16/9] w-full rounded-xl border bg-muted object-contain" />
+      )}
+    </div>
   );
 }

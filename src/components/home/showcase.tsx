@@ -17,7 +17,7 @@ const DROPPED =
   "I've written some simple code to do the job, and it returns successfully (status = 200), but the content of the request is just an error message 'We're sorry for any inconvenience, but the site is currently unavailable.'";
 
 const TABS = [
-  { id: "research", label: "Research", caption: "Olostep searches and reads the live web while you watch." },
+  { id: "research", label: "Research", caption: "Watch conversations appear as Orbio finds them." },
   { id: "stories", label: "Stories", caption: "Problems raised by 2 or more people, quoted word for word." },
   { id: "posts", label: "Posts", caption: "X and LinkedIn posts with images, ready to edit and schedule." },
   { id: "checks", label: "Checks", caption: "Quotes that don't match their source are dropped." },
@@ -114,7 +114,7 @@ const STEP_LABEL = ["Read", "Plan", "Find", "Judge", "Stories", "Check", "Posts"
 function ResearchScreen() {
   return (
     <div className="grid gap-5">
-      <ScreenHead title="Olostep · Answers API" meta="Running · 1m 12s" />
+      <ScreenHead title="Web search for AI agents" meta="Running · 1m 12s" />
       <div className="rounded-xl border">
         <div className="flex items-center justify-between border-b bg-brand-soft/60 px-4 py-3">
           <span className="flex items-center gap-2 text-sm font-medium">
@@ -166,7 +166,7 @@ function StoriesScreen() {
         <dd>A developer building an AI agent that requires real-time web information</dd>
         <dt className="text-muted-foreground">What broke</dt>
         <dd>Scraping was not a viable approach, DuckDuckGo API results were limited for complex queries, and the fetch part kept failing</dd>
-        <dt className="text-muted-foreground">With Olostep</dt>
+        <dt className="text-muted-foreground">How it helps</dt>
         <dd>The Answers API searches the web in natural language and returns AI-powered answers in JSON, with the sources used for each answer</dd>
       </dl>
       <ul className="grid gap-3">
@@ -180,7 +180,7 @@ function StoriesScreen() {
         ))}
       </ul>
       <div className="flex items-center gap-2 rounded-lg bg-brand-soft px-3 py-2 text-sm text-brand-ink">
-        <ShieldCheck className="size-4" /> Key claim supported by Olostep Answers, with 2 sources
+        <ShieldCheck className="size-4" /> Two sources support the main claim
       </div>
     </div>
   );

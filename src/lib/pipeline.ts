@@ -72,21 +72,25 @@ export function newRun(id: string, input: RunInput): Run {
 }
 
 class Tracker {
+  private pendingWrite = Promise.resolve();
+
   constructor(public run: Run) {}
   save() {
-    saveRun(this.run);
+    const write = this.pendingWrite.then(() => saveRun(this.run));
+    this.pendingWrite = write.catch(() => {});
+    return write;
   }
   log(text: string) {
     this.run.log.push({ at: Date.now(), text });
-    this.save();
+    return this.save();
   }
   start(id: StepId, detail?: string) {
     this.run.steps[id] = { status: "running", detail, startedAt: Date.now() };
-    this.save();
+    return this.save();
   }
   done(id: StepId, detail?: string) {
     this.run.steps[id] = { ...this.run.steps[id], status: "done", detail, endedAt: Date.now() };
-    this.save();
+    return this.save();
   }
   skip(id: StepId, detail?: string) {
     this.run.steps[id] = { status: "skipped", detail };
@@ -173,26 +177,26 @@ async function pickPages(t: Tracker): Promise<string[]> {
     };
     const ranked = picked.map((u, i) => ({ u, s: score(u), i })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.u);
     const urls = [...new Set([...fixed, ...ranked])].slice(0, Math.max(want, fixed.length));
-    t.log(`Olostep Maps ranked ${m.urls.length} pages on ${host}; reading ${urls.length}`);
+    await t.log(`Olostep Maps ranked ${m.urls.length} pages on ${host}; reading ${urls.length}`);
     return urls;
   } catch (e) {
-    t.log(`Olostep Maps failed, reading the given pages only: ${(e as Error).message}`);
+    await t.log(`Olostep Maps failed, reading the given pages only: ${(e as Error).message}`);
     return fixed;
   }
 }
 
 async function readProduct(t: Tracker) {
   const { feature, buyer } = t.run.input;
-  t.start("read", "Finding the right product pages with Olostep Maps");
+  await t.start("read", "Finding the right product pages with Olostep Maps");
   const urls = await pickPages(t);
   const pages = await pool(urls, 4, async (u) => {
     try {
       const p = await olostep.scrape(u, { maxChars: 25_000 });
       t.credits(p.credits, "scrapes");
-      t.log(`Scraped ${u} (${p.markdown.length.toLocaleString()} characters)`);
+      await t.log(`Scraped ${u} (${p.markdown.length.toLocaleString()} characters)`);
       return p;
     } catch (e) {
-      t.log(`Couldn't scrape ${u}: ${(e as Error).message}`);
+      await t.log(`Couldn't scrape ${u}: ${(e as Error).message}`);
       return null;
     }
   });
@@ -223,10 +227,10 @@ async function readProduct(t: Tracker) {
       facts.push({ id: `F${facts.length + 1}`, claim: f.claim, quote: f.quote, sourceUrl: page.url });
     }
   }
-  t.log(`Kept ${facts.length} of ${data.facts.length} facts whose quotes were found on the page`);
+  await t.log(`Kept ${facts.length} of ${data.facts.length} facts whose quotes were found on the page`);
   if (facts.length < 2) throw new Error("Couldn't find enough checkable facts on the product pages.");
   t.run.brief = { ...data, alternatives: data.alternatives.slice(0, 6), facts };
-  t.done("read", `${data.name}: ${facts.length} checked facts from ${ok.length} pages`);
+  await t.done("read", `${data.name}: ${facts.length} checked facts from ${ok.length} pages`);
 }
 
 // ---------- step 2: plan searches ----------
@@ -291,7 +295,7 @@ function tidyPlan(t: Tracker, raw: z.infer<typeof PlanSchema>["queries"], limit:
 
 async function planSearches(t: Tracker) {
   const d = depthOf(t);
-  t.start("plan", `${writer()} is planning where buyers talk about this problem`);
+  await t.start("plan", `${writer()} is planning where buyers talk about this problem`);
   const b = t.run.brief!;
   const { data, usage } = await structured({
     effort: "medium",
@@ -306,8 +310,8 @@ async function planSearches(t: Tracker) {
   t.tokens(usage);
   t.run.queries = tidyPlan(t, data.queries, d.queries, 1);
   const angles = [...new Set(t.run.queries.map((q) => q.angle))].join(", ");
-  t.log(`Kept ${t.run.queries.length} of ${data.queries.length} searches after removing duplicates and product-name searches`);
-  t.done("plan", `${t.run.queries.length} searches across ${angles}`);
+  await t.log(`Kept ${t.run.queries.length} of ${data.queries.length} searches after removing duplicates and product-name searches`);
+  await t.done("plan", `${t.run.queries.length} searches across ${angles}`);
 }
 
 // ---------- step 3: discover ----------
@@ -327,7 +331,7 @@ function cleanThread(md: string) {
 // Sites Olostep can open in full on this account. Reddit needs approval, so it stays as search snippets.
 const READABLE: Platform[] = ["hn", "stackoverflow", "indiehackers", "producthunt"];
 
-async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evidence, "id">) => void, save: () => void) {
+async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evidence, "id">) => void, save: () => Promise<void>) {
   const d = depthOf(t);
   await pool(queries, 4, async (q) => {
     try {
@@ -342,7 +346,7 @@ async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evi
         if (posts.length < 3 && q.query.includes('"')) {
           const loose = q.query.replace(/"/g, "");
           const more = await searchX(loose);
-          t.log(`X "${q.query}": ${posts.length} posts, retried without quotes: ${more.length}`);
+          await t.log(`X "${q.query}": ${posts.length} posts, retried without quotes: ${more.length}`);
           if (more.length > posts.length) posts = more;
         }
         posts.slice(0, d.xPosts).forEach((x) =>
@@ -357,7 +361,7 @@ async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evi
             query: q.query,
           }),
         );
-        t.log(`X "${q.query}": ${posts.length} posts`);
+        await t.log(`X "${q.query}": ${posts.length} posts`);
       } else {
         const r = await olostep.search(q.query, { includeDomains: DOMAINS[q.platform], limit: d.perSearch });
         t.credits(r.credits, "searches");
@@ -370,12 +374,12 @@ async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evi
             query: q.query,
           }),
         );
-        t.log(`${PLATFORM_LABEL[q.platform]} "${q.query}": ${r.links.length} results`);
+        await t.log(`${PLATFORM_LABEL[q.platform]} "${q.query}": ${r.links.length} results`);
       }
     } catch (e) {
-      t.log(`${PLATFORM_LABEL[q.platform]} "${q.query}" failed: ${(e as Error).message}`);
+      await t.log(`${PLATFORM_LABEL[q.platform]} "${q.query}" failed: ${(e as Error).message}`);
     }
-    save();
+    await save();
   });
 }
 
@@ -383,7 +387,7 @@ const FollowSchema = z.object({ queries: PlanSchema.shape.queries });
 
 async function discover(t: Tracker) {
   const d = depthOf(t);
-  t.start("discover", `Running ${t.run.queries!.length} Olostep searches`);
+  await t.start("discover", `Running ${t.run.queries!.length} Olostep searches`);
   const found: Evidence[] = [];
   const seen = new Set<string>();
   const add = (e: Omit<Evidence, "id">) => {
@@ -394,14 +398,14 @@ async function discover(t: Tracker) {
   };
   const save = () => {
     t.run.evidence = [...found];
-    t.save();
+    return t.save();
   };
 
   await runQueries(t, t.run.queries!, add, save);
 
   // Deep runs: a second round written from the exact words people used in round one.
   if (d.followUp && found.length) {
-    t.log(`${writer()} is writing follow-up searches from the words people used`);
+    await t.log(`${writer()} is writing follow-up searches from the words people used`);
     const b = t.run.brief!;
     const sample = found
       .slice(0, 40)
@@ -421,10 +425,10 @@ async function discover(t: Tracker) {
       t.tokens(usage);
       const extra = tidyPlan(t, data.queries, d.followUp, 2);
       t.run.queries = [...t.run.queries!, ...extra];
-      t.log(`Round two: ${extra.length} searches`);
+      await t.log(`Round two: ${extra.length} searches`);
       await runQueries(t, extra, add, save);
     } catch (e) {
-      t.log(`Round two skipped: ${(e as Error).message}`);
+      await t.log(`Round two skipped: ${(e as Error).message}`);
     }
   }
 
@@ -434,7 +438,7 @@ async function discover(t: Tracker) {
     const queues = READABLE.map((p) => found.filter((e) => e.platform === p));
     const picks: Evidence[] = [];
     while (picks.length < d.threads && queues.some((q) => q.length)) for (const q of queues) if (q.length && picks.length < d.threads) picks.push(q.shift()!);
-    if (picks.length) t.log(`Reading ${picks.length} threads in full with Olostep`);
+    if (picks.length) await t.log(`Reading ${picks.length} threads in full with Olostep`);
     let read = 0;
     await pool(picks, 4, async (e) => {
       try {
@@ -446,10 +450,10 @@ async function discover(t: Tracker) {
           read++;
         }
       } catch (err) {
-        t.log(`Couldn't read ${hostname(e.url)}: ${(err as Error).message}`);
+        await t.log(`Couldn't read ${hostname(e.url)}: ${(err as Error).message}`);
       }
     });
-    t.log(`Read ${read} of ${picks.length} threads in full`);
+    await t.log(`Read ${read} of ${picks.length} threads in full`);
   }
 
   const kept = found.filter((e) => e.text.trim().length >= 60);
@@ -463,7 +467,7 @@ async function discover(t: Tracker) {
     .map((p) => `${by(p)} ${PLATFORM_LABEL[p]}`)
     .join(", ");
   if (found.length < 3) throw new Error("Olostep found too few conversations to work with.");
-  t.done("discover", `${found.length} conversations: ${summary}`);
+  await t.done("discover", `${found.length} conversations: ${summary}`);
 }
 
 // ---------- step 4: judge ----------
@@ -481,7 +485,7 @@ const JudgeSchema = z.object({
 });
 
 async function judge(t: Tracker) {
-  t.start("judge", `${writer()} is grouping complaints; code checks every quote`);
+  await t.start("judge", `${writer()} is grouping complaints; code checks every quote`);
   const b = t.run.brief!;
   const ev = t.run.evidence!;
   const { data, usage } = await structured({
@@ -540,17 +544,17 @@ async function judge(t: Tracker) {
   });
   clusters.sort((a, b) => b.score - a.score);
   t.run.clusters = clusters;
-  t.log(`Checked ${checked} quotes against their sources: ${checked - rejected} found, ${rejected} rejected`);
+  await t.log(`Checked ${checked} quotes against their sources: ${checked - rejected} found, ${rejected} rejected`);
 
   const good = clusters.filter((c) => c.qualifies);
   if (!good.length) {
     t.run.abstainReason =
       "No problem was raised by at least 2 separate people with quotes that check out and a strong fit with the feature. " +
       "Posting now would mean making up the story. Try a sharper feature or buyer description, or run again later.";
-    t.done("judge", "Not enough evidence: no posts written");
+    await t.done("judge", "Not enough evidence: no posts written");
     return false;
   }
-  t.done("judge", `${good.length} problems backed by 2+ people (${checked - rejected}/${checked} quotes verified)`);
+  await t.done("judge", `${good.length} problems backed by 2+ people (${checked - rejected}/${checked} quotes verified)`);
   return true;
 }
 
@@ -574,7 +578,7 @@ const StoriesSchema = z.object({
 });
 
 async function writeStories(t: Tracker) {
-  t.start("stories", `${writer()} is writing one user story per problem`);
+  await t.start("stories", `${writer()} is writing one user story per problem`);
   const b = t.run.brief!;
   const good = t.run.clusters!.filter((c) => c.qualifies).slice(0, 3);
   const ev = new Map(t.run.evidence!.map((e) => [e.id, e]));
@@ -616,14 +620,14 @@ async function writeStories(t: Tracker) {
       checks: [],
     }));
   t.run.stories = stories;
-  t.done("stories", `${stories.length} stories`);
+  await t.done("stories", `${stories.length} stories`);
   return stories;
 }
 
 // ---------- step 6: verify claims with Olostep Answers ----------
 
 async function verifyClaims(t: Tracker, stories: (Story & { keyClaim: string })[]) {
-  t.start("verify", "Checking each story's key claim on the live web");
+  await t.start("verify", "Checking each story's key claim on the live web");
   const b = t.run.brief!;
   await pool(stories, 3, async (s) => {
     try {
@@ -647,15 +651,15 @@ async function verifyClaims(t: Tracker, stories: (Story & { keyClaim: string })[
           sources: r.sources.slice(0, 5),
         },
       ];
-      t.log(`Claim for ${s.id}: ${verdict}`);
+      await t.log(`Claim for ${s.id}: ${verdict}`);
     } catch (e) {
       s.checks = [{ claim: s.keyClaim, verdict: "unclear", note: (e as Error).message, sources: [] }];
-      t.log(`Couldn't check the claim for ${s.id}: ${(e as Error).message}`);
+      await t.log(`Couldn't check the claim for ${s.id}: ${(e as Error).message}`);
     }
-    t.save();
+    await t.save();
   });
   const n = stories.filter((s) => s.checks[0]?.verdict === "supported").length;
-  t.done("verify", `${n} of ${stories.length} key claims supported`);
+  await t.done("verify", `${n} of ${stories.length} key claims supported`);
 }
 
 // ---------- step 7: posts ----------
@@ -688,12 +692,12 @@ function utm(url: string, source: string, campaign: string) {
 }
 
 async function writePosts(t: Tracker, stories: (Story & { keyClaim: string })[]) {
-  t.start("posts", `${writer()} is writing posts; code rejects unsourced claims`);
+  await t.start("posts", `${writer()} is writing posts; code rejects unsourced claims`);
   const b = t.run.brief!;
   const usable = stories.filter((s) => s.checks[0]?.verdict !== "contradicted");
   if (!usable.length) {
     t.run.abstainReason = "Every story's key claim was contradicted on the live web, so no posts were written.";
-    t.done("posts", "No posts: claims didn't hold up");
+    await t.done("posts", "No posts: claims didn't hold up");
     return;
   }
   const ev = new Map(t.run.evidence!.map((e) => [e.id, e]));
@@ -738,7 +742,7 @@ async function writePosts(t: Tracker, stories: (Story & { keyClaim: string })[])
     if (xLength(x) > X_LIMIT) {
       const before = xLength(x);
       x = await shortenX(t, x);
-      t.log(`Shortened the ${p.storyId} X post from ${before} to ${xLength(x)} characters`);
+      await t.log(`Shortened the ${p.storyId} X post from ${before} to ${xLength(x)} characters`);
     }
 
     // A card quote that isn't in its source is swapped for one of the story's verified quotes.
@@ -764,7 +768,7 @@ async function writePosts(t: Tracker, stories: (Story & { keyClaim: string })[])
   }
   t.run.posts = posts;
   const ok = posts.filter((p) => !p.rejected).length;
-  t.done("posts", `${ok} post sets ready${posts.length - ok ? `, ${posts.length - ok} flagged` : ""}`);
+  await t.done("posts", `${ok} post sets ready${posts.length - ok ? `, ${posts.length - ok} flagged` : ""}`);
 }
 
 // Cut at the last full sentence that fits, or at a word, as a last resort.
@@ -811,7 +815,7 @@ export async function runPipeline(run: Run) {
     if (!enough) {
       for (const s of ["stories", "verify", "posts"] as StepId[]) t.skip(s, "Skipped: not enough evidence");
       run.status = "abstained";
-      t.save();
+      await t.save();
       return;
     }
     current = "stories";
@@ -821,12 +825,12 @@ export async function runPipeline(run: Run) {
     current = "posts";
     await writePosts(t, stories);
     run.status = run.posts?.some((p) => !p.rejected) ? "done" : "abstained";
-    t.save();
+    await t.save();
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     run.steps[current] = { ...run.steps[current], status: "failed", detail: msg, endedAt: Date.now() };
     run.status = "failed";
     run.error = msg;
-    t.log(`Stopped: ${msg}`);
+    await t.log(`Stopped: ${msg}`);
   }
 }

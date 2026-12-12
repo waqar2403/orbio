@@ -4,7 +4,7 @@ import { renderSlide, renderVisual, SIZES, slideCount, storyData, type VisualSiz
 // GET ?kind=quote|proof|slide&size=landscape|square|portrait&n=<slide index>
 export async function GET(req: Request, ctx: { params: Promise<{ id: string; story: string }> }) {
   const { id, story } = await ctx.params;
-  const run = /^[a-z0-9-]+$/.test(id) ? loadRun(id) : null;
+  const run = /^[a-z0-9-]+$/.test(id) ? await loadRun(id) : null;
   const d = run ? storyData(run, story) : null;
   if (!d) return new Response("Not found", { status: 404 });
   const q = new URL(req.url).searchParams;

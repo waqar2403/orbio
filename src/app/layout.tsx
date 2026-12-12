@@ -21,9 +21,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Orbio: the AI content engine for your startup", template: "%s · Orbio" },
+  title: { default: "Orbio · AI content engine", template: "%s · Orbio" },
   description:
-    "Orbio uses Olostep to find people describing the problem you solve, checks every quote word for word, and turns their words into posts, images, carousels and videos.",
+    "Orbio finds public conversations about the problem your product solves, verifies quotes and drafts posts for X and LinkedIn.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

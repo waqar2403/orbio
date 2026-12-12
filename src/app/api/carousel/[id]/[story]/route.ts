@@ -5,7 +5,7 @@ import { renderSlide, slideCount, storyData } from "@/lib/visuals";
 // The carousel as one PDF: LinkedIn shows a PDF upload as a swipeable document post.
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string; story: string }> }) {
   const { id, story } = await ctx.params;
-  const run = /^[a-z0-9-]+$/.test(id) ? loadRun(id) : null;
+  const run = /^[a-z0-9-]+$/.test(id) ? await loadRun(id) : null;
   const d = run ? storyData(run, story) : null;
   if (!d) return new Response("Not found", { status: 404 });
   const pdf = await PDFDocument.create();

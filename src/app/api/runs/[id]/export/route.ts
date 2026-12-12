@@ -5,7 +5,7 @@ import { loadRun } from "@/lib/store";
 // Download a run as Markdown: stories, evidence and posts.
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const run = /^[a-z0-9-]+$/.test(id) ? loadRun(id) : null;
+  const run = /^[a-z0-9-]+$/.test(id) ? await loadRun(id) : null;
   if (!run) return new Response("Run not found", { status: 404 });
   const ev = new Map((run.evidence ?? []).map((e) => [e.id, e]));
   const name = run.brief?.name ?? hostname(run.input.productUrl);

@@ -9,7 +9,7 @@ import { loadRun } from "@/lib/store";
 async function Content({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  const run = /^[a-z0-9-]+$/.test(id) ? loadRun(id) : null;
+  const run = /^[a-z0-9-]+$/.test(id) ? await loadRun(id) : null;
   return (
     <>
       <PageHeader trail={[{ label: "Research runs", href: "/runs" }, { label: run ? (run.brief?.name ?? hostname(run.input.productUrl)) : "Not found" }]} />

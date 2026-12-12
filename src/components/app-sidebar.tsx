@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, LayoutDashboard, ListChecks, Plus, Settings } from "lucide-react";
+import { CalendarDays, LayoutDashboard, ListChecks, Plus, Settings } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -21,7 +21,7 @@ import { EngineGlyph } from "@/components/engine-glyph";
 
 const WORK = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/posts", label: "Posts", icon: FileText },
+  { href: "/planner", label: "Planner", icon: CalendarDays },
   { href: "/runs", label: "Research runs", icon: ListChecks, live: true },
 ];
 

@@ -1,4 +1,4 @@
-import type { Run } from "./types";
+import type { MediaChoice, Net, Run } from "./types";
 
 export const STATUS_LABEL: Record<Run["status"], string> = {
   running: "Running",
@@ -9,6 +9,17 @@ export const STATUS_LABEL: Record<Run["status"], string> = {
 
 export function formatDate(ms: number) {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(ms);
+}
+
+export function mediaPreview(runId: string, storyId: string, media?: MediaChoice) {
+  if (!media) return `/api/card/${runId}/${storyId}`;
+  if (media.kind === "video") return `/api/video/${runId}/${storyId}?file=1`;
+  const kind = media.kind === "carousel" ? "slide" : media.kind;
+  return `/api/visual/${runId}/${storyId}?kind=${kind}&size=${media.size ?? "landscape"}`;
+}
+
+export function postHref(runId: string, storyId: string, net: Net) {
+  return `/runs/${runId}?network=${net}#post-${storyId}`;
 }
 
 export function hostname(url: string) {

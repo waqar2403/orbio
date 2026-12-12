@@ -1,13 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Globe, ListTree, ScanText, Search, ShieldCheck } from "lucide-react";
+import { ArrowRight, Globe, type LucideIcon } from "lucide-react";
 import { EngineGlyph } from "@/components/engine-glyph";
 
-export type EngineStep = { endpoint: "Maps" | "Scrape" | "Search" | "Answers"; job: string; detail: string; calls: number };
+export type EngineStep = { icon: LucideIcon; source: string; job: string; detail: string };
 export type EngineStat = { value: string; label: string };
 
-const ICON = { Maps: ListTree, Scrape: ScanText, Search: Search, Answers: ShieldCheck } as const;
-
-// The dark band: the content engine and the four Olostep endpoints that feed it.
 export function Engine({
   eyebrow,
   headlineA,
@@ -55,28 +52,18 @@ export function Engine({
           <Endcap icon={<Globe className="size-4" />} label={inputLabel} />
           <Connector />
           <ol className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map((s, i) => {
-              const Icon = ICON[s.endpoint];
-              return (
-                <li key={s.endpoint} className="grid min-w-0 content-start gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/25 px-2.5 py-1 text-xs font-medium text-blue-200">
-                      <Icon className="size-3.5" /> Olostep {s.endpoint}
-                    </span>
-                    <span className="font-mono text-[11px] text-white/35">0{i + 1}</span>
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-data text-4xl leading-none font-black text-engine-dot tabular-nums">{s.calls}</span>
-                    <span className="text-xs text-white/50">{s.calls === 1 ? "call" : "calls"} in our last run</span>
-                  </div>
-                  <div>
-                    <h3 className="font-medium">{s.job}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-white/60">{s.detail}</p>
-                  </div>
-                  <Pulse index={i} />
-                </li>
-              );
-            })}
+            {steps.map((step, i) => (
+              <li key={step.job} className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand/25 px-2.5 py-1 text-xs font-medium text-blue-200">
+                  <step.icon className="size-3.5" /> {step.source}
+                </span>
+                <div>
+                  <h3 className="font-medium">{step.job}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-white/60">{step.detail}</p>
+                </div>
+                <Pulse index={i} />
+              </li>
+            ))}
           </ol>
           <Connector />
           <Endcap icon={<EngineGlyph dot="size-[4px]" tone="white" />} label={outputLabel} accent />
@@ -91,7 +78,7 @@ export function Engine({
               </Link>
             )}
           </div>
-          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
             {stats.map((s) => (
               <div key={s.label} className="grid content-start gap-1.5">
                 <dt className="order-2 text-xs text-white/55">{s.label}</dt>

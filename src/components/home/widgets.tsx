@@ -86,7 +86,7 @@ export function Compare() {
 }
 
 const PLANS = {
-  "Olostep Answers": [
+  "A web search API": [
     ["Reddit", "which search API for a RAG app that needs internet access", 21],
     ["X", "\"web search api\" agent lang:en", 9],
     ["Hacker News", "search API for agents rate limits citations", 8],

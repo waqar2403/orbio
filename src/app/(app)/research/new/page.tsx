@@ -7,13 +7,13 @@ import { PlatformStack } from "@/components/platform-icon";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const HOW = [
-  { icon: ListTree, title: "Reads your site", text: "Olostep Maps ranks your pages for the feature, and Olostep Scrape reads the best ones for product facts." },
+  { icon: ListTree, title: "Reads your site", text: "Orbio looks for pages that describe your feature and saves the passages that explain how it works." },
   {
     icon: MessagesSquare,
-    title: "Finds real conversations",
-    text: "Olostep Search and Scrape find people describing the problem on six platforms. Each quote must match its source word for word.",
+    title: "Finds conversations",
+    text: "It searches public discussions for recurring problems and checks each quote against the original text.",
   },
-  { icon: SquarePen, title: "Makes checked posts", text: "Orbio writes stories, posts and media from those quotes. Olostep Answers checks each story's key claim on the live web." },
+  { icon: SquarePen, title: "Drafts your posts", text: "Orbio checks each story’s main claim, then uses verified quotes and product facts to draft posts for X and LinkedIn." },
 ];
 
 export default function NewResearchPage() {
@@ -24,7 +24,7 @@ export default function NewResearchPage() {
         <div className="mx-auto grid max-w-5xl gap-8">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">New research</h1>
-            <p className="mt-1 text-muted-foreground">Tell Orbio what you sell and who buys it. The research runs on live web data from Olostep.</p>
+            <p className="mt-1 text-muted-foreground">Tell Orbio which feature to research and who it helps.</p>
           </div>
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
             <section className="rounded-2xl border p-6 sm:p-8">

@@ -9,7 +9,7 @@ import { listRuns } from "@/lib/store";
 
 async function List() {
   await connection();
-  return <RunsTable rows={listRuns().map(toRow)} />;
+  return <RunsTable rows={(await listRuns()).map(toRow)} />;
 }
 
 export default function RunsPage() {

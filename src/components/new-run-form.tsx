@@ -90,7 +90,7 @@ export function NewRunForm() {
       <div className="grid gap-2">
         <Label htmlFor="productUrl">Product website</Label>
         <Input type="url" placeholder="https://yourstartup.com" autoComplete="url" {...field("productUrl")} />
-        {hint("productUrl", "Olostep reads this page to learn what the product does.")}
+        {hint("productUrl", "Choose the page that best describes your product.")}
       </div>
       <div className="grid gap-2">
         <Label htmlFor="docsUrl">

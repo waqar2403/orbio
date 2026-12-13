@@ -74,10 +74,13 @@ export function startVideo(runData: Run, story: string, o: VideoOptions = DEFAUL
   const k = key(runData.id, story, o);
   if (jobs.get(k)?.status === "rendering") return;
   jobs.set(k, { status: "rendering", startedAt: Date.now() });
-  render(runData, story, o)
-    .then(() => jobs.delete(k))
-    .catch((e) => jobs.set(k, { status: "failed", error: (e as Error).message, startedAt: Date.now() }));
+  // One render at a time: each takes several hundred MB, so on a small server they wait in line.
+  queue = queue
+    .then(() => render(runData, story, o))
+    .then(() => void jobs.delete(k))
+    .catch((e) => void jobs.set(k, { status: "failed", error: (e as Error).message, startedAt: Date.now() }));
 }
+let queue: Promise<void> = Promise.resolve();
 
 async function render(r: Run, story: string, o: VideoOptions) {
   const d = storyData(r, story);
@@ -97,7 +100,7 @@ async function render(r: Run, story: string, o: VideoOptions) {
     durations.forEach((t, i) => {
       const frames = Math.round(t * 30);
       parts.push(
-        `[${i}:v]scale=2160:-1,zoompan=z='1+0.03*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1350:fps=30,trim=duration=${t.toFixed(2)},setpts=PTS-STARTPTS,format=yuv420p[v${i}]`,
+        `[${i}:v]scale=2160:-1,zoompan=z='1+0.03*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1350:fps=30,trim=duration=${t.toFixed(2)},setpts=PTS-STARTPTS,fps=30,format=yuv420p[v${i}]`,
       );
     });
     let last = "v0";
@@ -121,7 +124,8 @@ async function render(r: Run, story: string, o: VideoOptions) {
     fs.mkdirSync(DIR, { recursive: true });
     const tmpOut = path.join(tmp, "out.mp4");
     args.push("-filter_complex", parts.join(";"), "-map", `[${n > 1 ? "out" : "v0"}]`, ...audio, "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-t", total.toFixed(2), tmpOut);
-    await run("ffmpeg", args, 240_000);
+    // FFMPEG_PATH points at a bundled binary on servers without a system ffmpeg.
+    await run(process.env.FFMPEG_PATH || "ffmpeg", args, 240_000);
     fs.copyFileSync(tmpOut, videoPath(r.id, story, o));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

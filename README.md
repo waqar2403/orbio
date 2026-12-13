@@ -68,7 +68,7 @@ With Supabase set, people sign up with email and password. Each account sees and
 ## Deploy
 
 - **Vercel:** import the repo and add the variables. Use Pro, since runs take up to 15 minutes and Hobby stops functions at 300 seconds. The slideshow is off there (no ffmpeg).
-- **Any Linux server:** `NEXT_OUTPUT=standalone npm run build`, copy `.next/standalone` with `.next/static` inside it, then run `node server.js` with `PORT` set. Without a certificate, set `COOKIE_SECURE=false`; without ffmpeg, set `VIDEO_RENDER=off`.
+- **Any Linux server:** `NEXT_OUTPUT=standalone npm run build`, copy `.next/standalone` with `.next/static` inside it, then run `node server.js` with `PORT` set. Without a certificate, set `COOKIE_SECURE=false`. For the slideshow, point `FFMPEG_PATH` at an ffmpeg binary (the `ffmpeg-static` package works), or set `VIDEO_RENDER=off`.
 - **Render:** build `npm install && npm run build`, start `npm start`, `NODE_VERSION=22`. No time limit. The free plan sleeps after 15 idle minutes and is slower.
 
 ## Known limits

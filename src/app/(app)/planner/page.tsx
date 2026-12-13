@@ -5,11 +5,15 @@ import { PageBody, PageHeader } from "@/components/page-header";
 import { Planner } from "@/components/planner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { postGroups } from "@/lib/posts";
-import { listRuns } from "@/lib/store";
+import { visibleRuns } from "@/lib/access";
+import { getSession } from "@/lib/auth";
+import { getSettings } from "@/lib/user-settings";
 
 async function Entries() {
   await connection();
-  return <Planner groups={postGroups(await listRuns())} />;
+  const [runs, session] = await Promise.all([visibleRuns(), getSession()]);
+  const live = session && !session.demo ? ((await getSettings(session.uid)).postiz?.channels.map((c) => c.name) ?? []) : [];
+  return <Planner groups={postGroups(runs)} live={live} />;
 }
 
 export default function PlannerPage() {
@@ -17,7 +21,7 @@ export default function PlannerPage() {
     <>
       <PageHeader trail={[{ label: "Planner" }]} actions={<NewResearchButton />} />
       <PageBody>
-        <Suspense fallback={<Skeleton className="h-[65vh] w-full rounded-2xl" />}>
+        <Suspense fallback={<Skeleton className="h-[65vh] w-full rounded-xl" />}>
           <Entries />
         </Suspense>
       </PageBody>

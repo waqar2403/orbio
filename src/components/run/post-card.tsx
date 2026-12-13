@@ -3,104 +3,90 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Check, ChevronDown, Copy, ExternalLink, Loader2, Pencil, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Copy, ExternalLink, Loader2, Pencil, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { BrandIcon, PlatformIcon, PlatformStack } from "@/components/platform-icon";
 import { cn } from "@/lib/utils";
-import { cleanQuote, hostname, plural, tidy, X_LIMIT, xLength } from "@/lib/format";
+import { cleanQuote, compact, evidenceSource, plural, reach, tidy, traction, X_LIMIT, xLength } from "@/lib/format";
 import { deliveryFor } from "@/lib/postiz";
-import { PLATFORM_LABEL, type Cluster, type Evidence, type Net, type Post, type Run, type Story } from "@/lib/types";
+import { postNets, ANGLES, postKey, type Evidence, type Net, type Post, type Run } from "@/lib/types";
 import { PostizMenu } from "../postiz-menu";
 import { MediaPanel } from "./media-panel";
 
-export function StoryPost(props: {
-  n: number;
-  run: Run;
-  story: Story;
-  post?: Post;
-  cluster?: Cluster;
-  ev: Map<string, Evidence>;
-  onPostChange: (p: Post) => void;
-}) {
-  const { n, run, story, post, cluster, ev, onPostChange } = props;
+// One post: the text for X and LinkedIn, its media, and the buyer problem it starts from.
+export function PostCard(props: { n: number; run: Run; post: Post; ev: Map<string, Evidence>; onPostChange: (p: Post) => void; onShowIntent: (clusterId: string) => void }) {
+  const { n, run, post, ev, onPostChange, onShowIntent } = props;
   const params = useSearchParams();
-  const [net, setNet] = useState<Net>(params.get("network") === "linkedin" ? "linkedin" : "x");
-  const check = story.checks[0];
+  const nets = postNets(post);
+  const [net, setNet] = useState<Net>(() => {
+    const asked: Net = params.get("network") === "linkedin" ? "linkedin" : "x";
+    return nets.includes(asked) ? asked : nets[0];
+  });
+  const story = run.stories?.find((s) => s.id === post.storyId);
+  const cluster = run.clusters?.find((c) => c.id === story?.clusterId);
+  const check = story?.checks[0];
   const quotes = (cluster?.quotes ?? []).filter((q) => q.verified);
   const platforms = quotes.map((q) => ev.get(q.evidenceId)?.platform).filter((p): p is NonNullable<typeof p> => !!p);
-  const name = run.brief?.name ?? hostname(run.input.productUrl);
+  const angle = ANGLES[post.angle ?? "story"];
+  // The quote on the post's image leads the evidence list.
+  const ordered = [...quotes].sort((a, b) => Number(cleanQuote(b.quote) === cleanQuote(post.cardQuote)) - Number(cleanQuote(a.quote) === cleanQuote(post.cardQuote)));
 
   return (
-    <article id={`post-${story.id}`} className="scroll-mt-20 overflow-hidden rounded-2xl border bg-card shadow-[0_1px_2px_rgba(3,7,18,0.04)]">
-      <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 sm:px-6">
-        <div className="flex min-w-0">
-          <div className="min-w-0">
-            <div className="text-xs font-medium text-brand">Story {n}</div>
-            <h3 className="mt-0.5 text-lg leading-7 font-semibold tracking-tight">{story.title}</h3>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              {platforms.length > 0 && <PlatformStack platforms={platforms} />}
-              {cluster && <span>{plural(cluster.people, "person", "people")} raised this</span>}
-            </div>
-          </div>
+    <article id={`post-${postKey(post)}`} className="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-[0_1px_2px_rgba(3,7,18,0.04)]">
+      <header className="grid grid-cols-1 gap-1.5 px-5 pt-5 sm:px-6">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-medium text-brand">Post {n}</span>
+          <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-muted-foreground">{angle.label}</span>
         </div>
-        {check && <ClaimChip verdict={check.verdict} />}
+        <h3 className="text-lg leading-7 font-semibold tracking-tight">{post.cardHeadline}</h3>
+        {cluster && (
+          <button
+            type="button"
+            onClick={() => onShowIntent(cluster.id)}
+            className="group inline-flex max-w-full items-center gap-2 justify-self-start rounded-md text-left text-sm text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            {platforms.length > 0 && <PlatformStack platforms={platforms} />}
+            <span className="line-clamp-2 min-w-0 sm:line-clamp-1">
+              Based on: {tidy(cluster.pain)} · {plural(cluster.people, "person", "people")}
+              {(() => {
+                const r = reach(quotes.map((q) => q.evidenceId), ev);
+                return r.reactions > 0 ? ` · ${compact(r.reactions)} ${r.reactions === 1 ? "reaction" : "reactions"}` : "";
+              })()}
+            </span>
+            <ArrowUpRight className="size-3.5 shrink-0 opacity-60 group-hover:opacity-100" />
+          </button>
+        )}
       </header>
 
-      {post?.rejected && (
-        <div className="mx-5 mt-4 rounded-lg border border-warn/30 bg-warn/5 px-3 py-2 text-sm sm:mx-6">
-          <span className="font-medium">Held back:</span> <span className="text-muted-foreground">{post.rejected}</span>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
-        <div className="grid min-w-0 grid-cols-1 content-start gap-6">
-          {post ? (
-            <PostEditor run={run} post={post} net={net} setNet={setNet} onPostChange={onPostChange} />
-          ) : (
-            <p className="text-sm text-muted-foreground">No post for this story.</p>
-          )}
-          <section aria-label="What people said" className="grid gap-2.5 border-t pt-5">
-            <h4 className="text-xs font-medium text-muted-foreground">What people said</h4>
-            {quotes.slice(0, 2).map((q, i) => (
-              <QuoteLine key={i} quote={q.quote} e={ev.get(q.evidenceId)} />
-            ))}
-            {quotes.length > 2 && <MoreQuotes quotes={quotes.slice(2)} ev={ev} />}
-          </section>
-        </div>
+        <PostEditor run={run} post={post} net={net} setNet={setNet} onPostChange={onPostChange} />
         <div className="grid min-w-0 grid-cols-1 content-start gap-5">
-          {post && <MediaPanel run={run} post={post} onPostChange={onPostChange} />}
+          <MediaPanel run={run} post={post} onPostChange={onPostChange} />
         </div>
       </div>
 
       <details className="group border-t">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3 text-sm text-muted-foreground hover:text-foreground sm:px-6 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-5 text-sm text-muted-foreground hover:text-foreground sm:px-6 [&::-webkit-details-marker]:hidden">
           <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
-          Story details, claim check and where to share
+          The evidence behind this post, and where to share it
         </summary>
         <div className="grid grid-cols-1 gap-8 border-t bg-muted/30 px-5 py-6 sm:px-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-          <dl className="grid content-start gap-x-6 gap-y-3 text-sm sm:grid-cols-[120px_minmax(0,1fr)]">
-            {(
-              [
-                ["Who", story.persona],
-                ["Situation", story.situation],
-                ["What they tried", story.tried],
-                ["What broke", story.broke],
-                [`With ${name}`, story.resolution],
-              ] as const
-            ).map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className="leading-relaxed">{tidy(v)}</dd>
-              </div>
+          <section aria-label="What people said" className="grid content-start gap-2.5">
+            <h5 className="text-xs font-medium text-muted-foreground">What people said</h5>
+            {ordered.slice(0, 2).map((q, i) => (
+              <QuoteLine key={i} quote={q.quote} e={ev.get(q.evidenceId)} />
             ))}
-          </dl>
+            {ordered.length > 2 && <MoreQuotes quotes={ordered.slice(2)} ev={ev} />}
+          </section>
           <div className="grid content-start gap-6 text-sm">
             {check && (
               <div>
-                <h5 className="text-xs font-medium text-muted-foreground">Key claim and sources</h5>
+                <div className="flex items-center gap-2">
+                  <h5 className="text-xs font-medium text-muted-foreground">Key claim</h5>
+                  <ClaimChip verdict={check.verdict} />
+                </div>
                 <p className="mt-1.5">{check.claim}</p>
-                {check.note && <p className="mt-1 text-muted-foreground">{check.note}</p>}
                 <ul className="mt-2 grid gap-0.5">
                   {check.sources.slice(0, 3).map((u) => (
                     <li key={u} className="truncate">
@@ -112,7 +98,7 @@ export function StoryPost(props: {
                 </ul>
               </div>
             )}
-            {post && post.where.length > 0 && (
+            {post.where.length > 0 && (
               <div>
                 <h5 className="text-xs font-medium text-muted-foreground">Where to share</h5>
                 <ul className="mt-1.5 grid gap-2">
@@ -125,18 +111,16 @@ export function StoryPost(props: {
                 </ul>
               </div>
             )}
-            {post && (
-              <div>
-                <h5 className="text-xs font-medium text-muted-foreground">Tracked link</h5>
-                <button
-                  type="button"
-                  onClick={() => copyText(post.link, "Link")}
-                  className="mt-1.5 w-full rounded-md border bg-background p-2 text-left font-mono text-xs break-all text-muted-foreground hover:text-foreground"
-                >
-                  {post.link}
-                </button>
-              </div>
-            )}
+            <div>
+              <h5 className="text-xs font-medium text-muted-foreground">Tracked link</h5>
+              <button
+                type="button"
+                onClick={() => copyText(post.link, "Link")}
+                className="mt-1.5 w-full rounded-md border bg-background p-2 text-left font-mono text-xs break-all text-muted-foreground hover:text-foreground"
+              >
+                {post.link}
+              </button>
+            </div>
           </div>
         </div>
       </details>
@@ -151,7 +135,7 @@ function copyText(text: string, what: string) {
   );
 }
 
-function ClaimChip({ verdict }: { verdict: "supported" | "unclear" | "contradicted" }) {
+export function ClaimChip({ verdict }: { verdict: "supported" | "unclear" | "contradicted" }) {
   const map = {
     supported: { Icon: ShieldCheck, label: "Claim supported", cls: "bg-brand-soft text-brand-ink" },
     unclear: { Icon: ShieldQuestion, label: "Claim unclear", cls: "bg-warn/10 text-warn" },
@@ -171,7 +155,8 @@ function QuoteLine({ quote, e }: { quote: string; e?: Evidence }) {
       {e && (
         <a href={e.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
           <PlatformIcon platform={e.platform} className="size-3" />
-          {e.author ?? PLATFORM_LABEL[e.platform]}
+          {evidenceSource(e)}
+          {traction(e) && <span className="tabular-nums">· {traction(e)!.parts.join(" · ")}</span>}
           <ExternalLink className="size-3" />
         </a>
       )}
@@ -233,7 +218,7 @@ function PostEditor({
       const res = await fetch(`/api/runs/${run.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storyId: post.storyId, [net]: draft }),
+        body: JSON.stringify({ postId: postKey(post), [net]: draft }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Couldn't save");
@@ -251,7 +236,7 @@ function PostEditor({
     <section className="grid min-w-0 grid-cols-1 content-start gap-3" aria-label="Post">
       <div className="flex items-center justify-between gap-3">
         <div role="tablist" aria-label="Network" className="inline-flex rounded-full border bg-muted/60 p-0.5">
-          {(["x", "linkedin"] as const).map((k) => (
+          {postNets(post).map((k) => (
             <button
               key={k}
               role="tab"
@@ -326,10 +311,10 @@ function PostEditor({
               <PostizMenu
                 key={net}
                 runId={run.id}
-                storyId={post.storyId}
+                postId={postKey(post)}
                 net={net}
                 media={post.media}
-                entry={deliveryFor(run, post.storyId, net)}
+                entry={deliveryFor(run, postKey(post), net)}
                 disabled={!!post.rejected || run.status === "running"}
               />
             </div>

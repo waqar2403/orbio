@@ -4,17 +4,19 @@ import { PageBody, PageHeader } from "@/components/page-header";
 import { RunDetail } from "@/components/run/run-detail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { hostname } from "@/lib/format";
-import { loadRun } from "@/lib/store";
+import { readRun } from "@/lib/access";
+import { getSession } from "@/lib/auth";
 
 async function Content({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  const run = /^[a-z0-9-]+$/.test(id) ? await loadRun(id) : null;
+  const run = /^[a-z0-9-]+$/.test(id) ? await readRun(id) : null;
+  const demo = !!(await getSession())?.demo;
   return (
     <>
       <PageHeader trail={[{ label: "Research runs", href: "/runs" }, { label: run ? (run.brief?.name ?? hostname(run.input.productUrl)) : "Not found" }]} />
       <PageBody>
-        <RunDetail id={id} initial={run} />
+        <RunDetail id={id} initial={run} canDelete={!(demo && run?.sample)} />
       </PageBody>
     </>
   );

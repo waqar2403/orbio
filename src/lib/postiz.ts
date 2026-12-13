@@ -10,16 +10,18 @@ export const channels = {
 export const mediaNames: Record<MediaKind, string> = {
   quote: "Quote image",
   proof: "Proof image",
+  fix: "Problem and fix image",
+  comment: "Comment image",
   carousel: "Carousel",
   video: "Video",
 };
 
-export function deliveryKey(storyId: string, net: Net) {
-  return `${storyId}:${channels[net].id}`;
+export function deliveryKey(postId: string, net: Net) {
+  return `${postId}:${channels[net].id}`;
 }
 
-export function deliveryFor(run: Run, storyId: string, net: Net) {
-  const entry = run.postiz?.[deliveryKey(storyId, net)];
+export function deliveryFor(run: Run, postId: string, net: Net) {
+  const entry = run.postiz?.[deliveryKey(postId, net)];
   return entry && "net" in entry && entry.net === net ? entry : undefined;
 }
 

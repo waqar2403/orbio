@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { CalendarDays, LayoutDashboard, ListChecks, Plus, Settings } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { CalendarDays, ChevronRight, LayoutDashboard, List, LogOut, Plus, Settings } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -11,23 +12,38 @@ import {
   SidebarGroupContent,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { OrbioMark } from "./brand";
-import { EngineGlyph } from "@/components/engine-glyph";
+import { cn } from "@/lib/utils";
+import type { Run } from "@/lib/types";
+import { OrbioMark, Wordmark } from "./brand";
 
-const WORK = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/planner", label: "Planner", icon: CalendarDays },
-  { href: "/runs", label: "Research runs", icon: ListChecks, live: true },
-];
+export type SidebarRun = { id: string; name: string; feature: string; status: Run["status"] };
+export type SidebarUser = { email: string; demo: boolean } | null;
 
-export function AppSidebar({ running, credits }: { running: number; credits: number }) {
+export function AppSidebar({ runs: all = [], user = null }: { runs?: SidebarRun[]; user?: SidebarUser }) {
+  // Research shows in the folder once it reaches 100%; until then the Overview badge counts it.
+  const runs = all.filter((r) => r.status !== "running");
   const path = usePathname();
+  const router = useRouter();
   const active = (href: string) => path === href || path.startsWith(`${href}/`);
+  const running = all.filter((r) => r.status === "running").length;
+  // Overview works like a folder: it opens on the overview and on any run, and the arrow toggles it.
+  const [open, setOpen] = useState(() => active("/dashboard") || active("/runs"));
+
+  async function signOut() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/login");
+    router.refresh();
+  }
+
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -39,7 +55,7 @@ export function AppSidebar({ running, credits }: { running: number; credits: num
                   <OrbioMark className="!size-8" />
                 </span>
                 <span className="grid leading-tight">
-                  <span className="text-[15px] font-semibold tracking-tight">Orbio</span>
+                  <Wordmark className="text-lg" />
                   <span className="text-xs text-muted-foreground">Your AI content engine</span>
                 </span>
               </Link>
@@ -64,22 +80,65 @@ export function AppSidebar({ running, credits }: { running: number; credits: num
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              {WORK.map((n) => (
-                <SidebarMenuItem key={n.href}>
-                  <SidebarMenuButton asChild isActive={active(n.href)} tooltip={n.label}>
-                    <Link href={n.href}>
-                      <n.icon />
-                      <span>{n.label}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                  {n.live && running > 0 && (
-                    <SidebarMenuBadge className="gap-1.5 text-brand">
-                      <span className="size-1.5 animate-dot rounded-full bg-brand" />
-                      {running}
-                    </SidebarMenuBadge>
-                  )}
-                </SidebarMenuItem>
-              ))}
+
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={path === "/dashboard"} tooltip="Overview">
+                  <Link href="/dashboard" onClick={() => setOpen(true)}>
+                    <LayoutDashboard />
+                    <span>Overview</span>
+                  </Link>
+                </SidebarMenuButton>
+                {running > 0 && (
+                  <SidebarMenuBadge className="right-8 gap-1.5 text-brand" title={`${running} researching`}>
+                    <span className="size-1.5 animate-dot rounded-full bg-brand" />
+                    {running}
+                  </SidebarMenuBadge>
+                )}
+                <SidebarMenuAction onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="sidebar-runs" aria-label={open ? "Hide research runs" : "Show research runs"}>
+                  <ChevronRight className={cn("transition-transform duration-150", open && "rotate-90")} />
+                </SidebarMenuAction>
+                {open && (
+                  <SidebarMenuSub id="sidebar-runs" className="max-h-[50vh] overflow-y-auto">
+                    {runs.length === 0 && <li className="px-2 py-1.5 text-xs text-muted-foreground">No research yet</li>}
+                    {runs.map((r) => (
+                      <SidebarMenuSubItem key={r.id}>
+                        <SidebarMenuSubButton asChild isActive={path === `/runs/${r.id}`} className="h-auto items-start py-1.5">
+                          <Link href={`/runs/${r.id}`} title={`${r.name}: ${r.feature}`}>
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "mt-1.5 size-1.5 shrink-0 rounded-full",
+                                r.status === "running" ? "animate-dot bg-brand" : r.status === "failed" ? "bg-destructive" : r.status === "abstained" ? "bg-amber-500" : "bg-brand/40",
+                              )}
+                            />
+                            <span className="grid min-w-0 leading-tight">
+                              <span className="truncate">{r.name}</span>
+                              <span className="truncate text-xs text-muted-foreground">{r.feature}</span>
+                            </span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    ))}
+                    <SidebarMenuSubItem>
+                      <SidebarMenuSubButton asChild isActive={path === "/runs"} size="sm" className="h-8 text-muted-foreground">
+                        <Link href="/runs">
+                          <List />
+                          <span>All research runs</span>
+                        </Link>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  </SidebarMenuSub>
+                )}
+              </SidebarMenuItem>
+
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={active("/planner")} tooltip="Planner">
+                  <Link href="/planner">
+                    <CalendarDays />
+                    <span>Planner</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -94,30 +153,32 @@ export function AppSidebar({ running, credits }: { running: number; credits: num
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          {user && (
+            <SidebarMenuItem>
+              <div className="flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 group-data-[collapsible=icon]:hidden">
+                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-brand-ink uppercase">
+                  {user.demo ? "D" : user.email[0]}
+                </span>
+                <span className="grid min-w-0 flex-1 leading-tight">
+                  <span className="truncate text-sm">{user.demo ? "Demo account" : user.email}</span>
+                  {user.demo && <span className="text-xs text-muted-foreground">Shared, for trying Orbio</span>}
+                </span>
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+                  aria-label="Sign out"
+                  title="Sign out"
+                >
+                  <LogOut className="size-4" />
+                </button>
+              </div>
+            </SidebarMenuItem>
+          )}
         </SidebarMenu>
-        <div className="surface-engine grid gap-2 rounded-lg p-3 group-data-[collapsible=icon]:hidden">
-          <div className="flex items-center gap-2">
-            <EngineGlyph />
-            <span className="text-xs text-white/65">Olostep credits used</span>
-          </div>
-          <span className="font-data text-2xl leading-none font-black text-white tabular-nums">{credits.toLocaleString()}</span>
-          <DotMeter value={credits} />
-        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
-  );
-}
-
-// A row of dots, one per 50 credits, capped at 20.
-function DotMeter({ value }: { value: number }) {
-  const lit = Math.min(20, Math.ceil(value / 50));
-  return (
-    <div className="flex gap-[3px]" aria-hidden>
-      {Array.from({ length: 20 }, (_, i) => (
-        <span key={i} className={`size-[5px] rounded-full ${i < lit ? "bg-engine-dot" : "bg-white/15"}`} />
-      ))}
-    </div>
   );
 }
 

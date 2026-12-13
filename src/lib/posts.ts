@@ -1,7 +1,7 @@
 import { hostname } from "./format";
 import { postProfiles } from "./post-profiles";
 import { deliveryFor } from "./postiz";
-import type { Platform, Run } from "./types";
+import { postKey, postNets, type Platform, type Run } from "./types";
 
 // Keep the run ID as the grouping key even for repeated research on the same product.
 export function postGroups(runs: Run[]) {
@@ -20,9 +20,9 @@ export function postGroups(runs: Run[]) {
         .map((q) => ev.get(q.evidenceId)?.platform)
         .filter((x): x is Platform => !!x);
       return {
-        key: `${r.id}-${p.storyId}`,
+        key: `${r.id}-${postKey(p)}`,
         runId: r.id,
-        storyId: p.storyId,
+        postId: postKey(p),
         product,
         domain,
         profiles,
@@ -34,10 +34,12 @@ export function postGroups(runs: Run[]) {
         link: p.link,
         headline: p.cardHeadline,
         media: p.media,
-        deliveries: { x: deliveryFor(r, p.storyId, "x"), linkedin: deliveryFor(r, p.storyId, "linkedin") },
+        nets: postNets(p),
+        deliveries: { x: deliveryFor(r, postKey(p), "x"), linkedin: deliveryFor(r, postKey(p), "linkedin") },
       };
     });
-    return [{ id: r.id, product, feature: r.input.feature, createdAt: r.createdAt, items }];
+    const platforms = [...new Set((r.evidence ?? []).map((e) => e.platform))];
+    return [{ id: r.id, product, domain, feature: r.input.feature, createdAt: r.createdAt, conversations: r.evidence?.length ?? 0, platforms, items }];
   });
 }
 

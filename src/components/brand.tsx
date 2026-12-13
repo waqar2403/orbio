@@ -33,11 +33,16 @@ export function OrbioMark({ className, tone = "dark" }: { className?: string; to
   );
 }
 
+// The name in the dot matrix face used for numbers, in ink black.
+export function Wordmark({ className }: { className?: string }) {
+  return <span className={cn("font-data leading-none font-black tracking-wide text-foreground", className)}>Orbio</span>;
+}
+
 export function OrbioLogo({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
       <OrbioMark className="size-7" />
-      <span className="text-[17px] font-semibold tracking-tight">Orbio</span>
+      <Wordmark className="text-xl" />
     </span>
   );
 }

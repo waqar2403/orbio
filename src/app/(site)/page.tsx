@@ -17,29 +17,31 @@ const PRIMARY =
   "inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-[15px] font-medium text-primary-foreground shadow-[0_8px_24px_-8px_rgba(37,99,235,0.6)] transition-transform hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]";
 // The sample run: a real Standard run on Olostep's own Answers API, 12 Dec 2026.
 // Link to the sample only when its run is available in this installation.
-const SAMPLE_RUN = "d2716580";
+const SAMPLE_RUN = "555b4425"; // the Linear sample in the demo account
 
 const FEATURES = [
   ["Product facts", "From your site and docs"],
-  ["Public conversations", "On X, Reddit and more"],
+  ["Real conversations", "Social, Q&A, GitHub and reviews"],
   ["Verified quotes", "Matched to the original text"],
-  ["Shared problems", "Reported by at least two people"],
+  ["Quality checked", "Weak posts are written again"],
   ["Social content", "Posts, images, carousels and video"],
 ];
 
 const SOURCES: [Platform, string][] = [
   ["reddit", "r/aiagents"],
-  ["reddit", "r/AI_Agents"],
+  ["github", "GitHub issues"],
   ["x", "X live search"],
-  ["reddit", "r/SaaS"],
+  ["reviews", "G2 reviews"],
   ["hn", "Hacker News"],
-  ["reddit", "r/startups"],
-  ["indiehackers", "Indie Hackers"],
-  ["producthunt", "Product Hunt"],
+  ["reddit", "r/SaaS"],
   ["stackoverflow", "Stack Overflow"],
+  ["reviews", "Capterra reviews"],
+  ["indiehackers", "Indie Hackers"],
+  ["quora", "Quora"],
+  ["github", "GitHub discussions"],
+  ["producthunt", "Product Hunt"],
   ["reddit", "r/LLMDevs"],
-  ["reddit", "r/webdev"],
-  ["reddit", "r/shopify"],
+  ["reviews", "TrustRadius reviews"],
 ];
 
 const STEPS: EngineStep[] = [
@@ -51,43 +53,51 @@ const STEPS: EngineStep[] = [
   },
   {
     icon: Search,
-    source: "Public conversations",
+    source: "Conversations, issues, reviews",
     job: "Find recurring problems",
-    detail: "It searches Reddit, X and other communities for questions, complaints and workarounds that point to the same problem.",
+    detail: "It searches social posts, communities, Q&A sites, GitHub issues and review sites for questions, complaints and workarounds that point to the same problem.",
   },
   {
     icon: ShieldCheck,
     source: "Original sources",
     job: "Check the evidence",
-    detail: "Orbio matches each quote to the original text and checks the main claim against other sources. If they contradict it, the story stops here.",
+    detail: "Orbio matches each quote to the original text and checks the main claim against other sources. If they contradict it, Orbio doesn't write about it.",
   },
   {
     icon: SquarePen,
     source: "X and LinkedIn",
-    job: "Draft the posts",
-    detail: "Orbio pairs verified quotes with facts from your site to show how your feature helps. You get a short post for X and a longer LinkedIn draft.",
+    job: "Create the content",
+    detail: "Orbio writes as many posts as you ask for, each from a different angle, in the tone you pick for each network. Every post is checked before you see it, and any that falls short is written again.",
   },
 ];
 
 const RUN_STATS: EngineStat[] = [
-  { value: "43", label: "Conversations found" },
-  { value: "14/15", label: "Quotes verified" },
-  { value: "3", label: "Stories with posts" },
-  { value: "7:40", label: "Minutes, start to finish" },
+  { value: "65", label: "Conversations found" },
+  { value: "12/12", label: "Quotes verified" },
+  { value: "4", label: "Buyer problems found" },
+  { value: "9:38", label: "Minutes, start to finish" },
 ];
 
 const FORMAT_ITEMS: FormatItem[] = [
-  { name: "X and LinkedIn posts", line: "One of each per story, editable, with a link tagged by story." },
-  { name: "Images", line: "A quote image and a proof image, in 16:9, 1:1 and 4:5." },
-  { name: "Carousel", line: "5 or 6 slides, with a PDF for LinkedIn." },
-  { name: "Video", line: "Under 30 seconds in 4:5, rendered on your machine with ffmpeg." },
-  { name: "Scheduling", line: "Try drafts and scheduling for X and LinkedIn in the Postiz demo." },
+  { name: "X and LinkedIn posts", line: "1 to 10 per run, in the tone you pick, editable, with a tracked link." },
+  { name: "Images", line: "Quote, proof, problem and fix, or comment layouts, in 4 styles and 3 sizes." },
+  { name: "Carousel", line: "Story, voices or breakdown slides, with a PDF for LinkedIn." },
+  { name: "Video", line: "A quick slideshow today. Bring your own video agent soon." },
+  { name: "Scheduling", line: "Send to your own Postiz or try the demo. An agent can fill your calendar." },
 ];
 
 const FAQ = [
   [
     "Where does Orbio find conversations?",
-    "Orbio searches public discussions on X, Reddit, Hacker News, Stack Overflow, Indie Hackers and Product Hunt. It looks for the words people use when they describe a problem or ask for help.",
+    "Orbio searches X, Reddit, Hacker News, Indie Hackers, Product Hunt, Stack Overflow, Quora, GitHub issues and discussions, and reviews on G2, Capterra and TrustRadius. You choose which of these a run uses, and you can add your own forums, communities, repos or pages. It looks for the words people use when they describe a problem or ask for help.",
+  ],
+  [
+    "Is Orbio only about user stories?",
+    "No. Orbio is a content engine. Buyer problems and stories are where it starts: they show the real intent around the problem your product solves. From them it writes pain points, how-tos, insights, before and after posts and more, in the tone you choose.",
+  ],
+  [
+    "How does Orbio keep quality up?",
+    "Every post is checked for relevance, accuracy against your product facts, specificity, tone and fit for the network before you see it. A post that falls short is written again, so the posts you get are the ones worth publishing.",
   ],
   [
     "How does Orbio check quotes and product facts?",
@@ -95,7 +105,7 @@ const FAQ = [
   ],
   [
     "What if there’s too little evidence?",
-    "At least two people have to describe the same problem before Orbio writes a story about it. If no problem meets that threshold, the run ends with a summary of what Orbio found.",
+    "At least two people have to describe the same problem before Orbio writes about it. If no problem meets that threshold, the run ends with a summary of what Orbio found.",
   ],
   [
     "Does it post for me?",
@@ -103,7 +113,7 @@ const FAQ = [
   ],
   [
     "How long does a run take?",
-    "A Quick run takes about 3 to 5 minutes and uses 80 to 130 Olostep credits. Standard takes 6 to 9 minutes and 150 to 250 credits. Deep takes 9 to 15 minutes and 300 to 450 credits.",
+    "A Quick run takes about 3 to 5 minutes, Standard 6 to 9 minutes and Deep 9 to 15 minutes. You can watch its progress and leave the page while it works.",
   ],
 ];
 
@@ -191,15 +201,15 @@ export default function Home() {
               <span aria-hidden="true" className="flex whitespace-nowrap text-muted-foreground/55 [contain:inline-size]">
                 for your&nbsp;
                 <span className="grid shrink-0 justify-items-start">
-                  {["startup", "SAAS", "Enterprise"].map((word) => (
+                  {["Startup", "SAAS", "Enterprise"].map((word) => (
                     <span key={word} className="audience-word">{word}</span>
                   ))}
                 </span>
               </span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg text-balance text-muted-foreground">
-              <span className="font-medium text-foreground sm:block">Orbio finds people talking about the problem your product solves.</span>{" "}
-              It checks their quotes and turns them into drafts for X and LinkedIn.
+              <span className="font-medium text-foreground sm:block">Orbio finds people describing the problem your product solves.</span>{" "}
+              It turns what they say into posts, images and carousels for X and LinkedIn, in your tone.
             </p>
             <div className="mt-8">
               <Link href="/research/new" className={PRIMARY}>
@@ -263,7 +273,7 @@ export default function Home() {
             <TwoTone a="See the sources" b="behind each post." className="mt-3" />
             <p className="mx-auto mt-5 max-w-2xl text-lg text-pretty text-muted-foreground">
               Orbio checks quotes against public conversations and product facts against your own pages. At least two people have to describe the same
-              problem before it becomes a story.
+              problem before Orbio writes about it.
             </p>
             <div className="mt-12 text-left">
               <Compare />
@@ -286,7 +296,7 @@ export default function Home() {
             >
               <PlatformIcon platform="reddit" className="size-4" /> A developer on r/aiagents <ExternalLink className="size-3.5 text-muted-foreground" />
             </a>
-            <span className="text-muted-foreground"> · quoted in story 1&apos;s post, image and video</span>
+            <span className="text-muted-foreground"> · quoted in a post, image and video</span>
           </p>
         </section>
 
@@ -296,8 +306,8 @@ export default function Home() {
             <Eyebrow>Formats</Eyebrow>
             <TwoTone a="Every format, one run." b="Made from checked quotes." className="mt-3" />
             <p className="mx-auto mt-5 max-w-2xl text-lg text-pretty text-muted-foreground">
-              Every story gets an X post and a LinkedIn post. From the same checked quotes, Orbio makes quote and proof images, a carousel and, in one click, a
-              short video. No stock photos and no AI generated pictures.
+              Every post comes for X and LinkedIn. From the same checked quotes, Orbio makes quote and proof images and a carousel. No stock photos and no AI
+              generated pictures.
             </p>
           </div>
           <div className="mt-12">

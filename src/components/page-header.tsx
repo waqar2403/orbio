@@ -48,7 +48,7 @@ export function PageTitle({ title, description, children }: { title: string; des
     <div className="relative flex flex-wrap items-end justify-between gap-4">
       <div aria-hidden className="dots dots-fade pointer-events-none absolute -top-8 right-0 -bottom-4 hidden w-2/5 md:block" />
       <div className="relative min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-[28px] leading-tight font-medium tracking-[-0.025em]">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-muted-foreground">{description}</p>}
       </div>
       {children && <div className="relative">{children}</div>}

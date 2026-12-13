@@ -82,7 +82,7 @@ export function PlannerCalendar(props: Props) {
           ))}
         </div>
       </div>
-      <div className="overflow-hidden rounded-2xl border bg-card">
+      <div className="overflow-hidden rounded-xl border bg-card">
         {week ? (
           <div ref={weekGrid} className="h-[min(56vh,570px)] min-h-80 overflow-y-auto">
             <div className="sticky top-0 z-10 grid grid-cols-[2.75rem_repeat(7,minmax(0,1fr))] border-b bg-card py-2">

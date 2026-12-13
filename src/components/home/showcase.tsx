@@ -1,26 +1,54 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ExternalLink, FileText, LayoutDashboard, ListChecks, ShieldCheck, X as XIcon } from "lucide-react";
+import { Check, CalendarDays, ExternalLink, LayoutDashboard, ListChecks, ShieldCheck, X as XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { OrbioMark } from "@/components/brand";
+import { OrbioMark, Wordmark } from "@/components/brand";
 import { BrandIcon, PlatformIcon } from "@/components/platform-icon";
 import type { Platform } from "@/lib/types";
 
 // Everything on these screens comes from one real Standard run on Olostep's Answers API (run d2716580, 12 Dec 2026).
 // Quotes are copied exactly as written in their sources.
-const Q1 = { text: "Building an agent that needs live web data, the fetch part keeps killing it", platform: "reddit", where: "r/aiagents" } as const;
-const Q2 = { text: "So far I\u2019ve been using the DuckDuckGo API, but the results seem a bit limited for more complex queries.", platform: "reddit", where: "r/AI_Agents" } as const;
-const Q3 = { text: "Using Requests and lxml, I was able to scrape about 100-150 pages before getting banned by IP address.", platform: "stackoverflow", where: "Stack Overflow" } as const;
+const Q1 = {
+  text: "Building an agent that needs live web data, the fetch part keeps killing it",
+  platform: "reddit",
+  where: "r/aiagents",
+} as const;
+const Q2 = {
+  text: "So far I\u2019ve been using the DuckDuckGo API, but the results seem a bit limited for more complex queries.",
+  platform: "reddit",
+  where: "r/AI_Agents",
+} as const;
+const Q3 = {
+  text: "Using Requests and lxml, I was able to scrape about 100-150 pages before getting banned by IP address.",
+  platform: "stackoverflow",
+  where: "Stack Overflow",
+} as const;
 // The one quote in that run that was not found word for word in its source.
 const DROPPED =
   "I've written some simple code to do the job, and it returns successfully (status = 200), but the content of the request is just an error message 'We're sorry for any inconvenience, but the site is currently unavailable.'";
 
 const TABS = [
-  { id: "research", label: "Research", caption: "Watch conversations appear as Orbio finds them." },
-  { id: "stories", label: "Stories", caption: "Problems raised by 2 or more people, quoted word for word." },
-  { id: "posts", label: "Posts", caption: "X and LinkedIn posts with images, ready to edit and schedule." },
-  { id: "checks", label: "Checks", caption: "Quotes that don't match their source are dropped." },
+  {
+    id: "research",
+    label: "Research",
+    caption: "Pick the sources, how many posts and the tone for each network.",
+  },
+  {
+    id: "posts",
+    label: "Content",
+    caption: "X and LinkedIn posts, each quality checked, with images, carousels and video.",
+  },
+  {
+    id: "stories",
+    label: "Buyer intent",
+    caption: "The problems behind every post, raised by 2 or more people.",
+  },
+  {
+    id: "checks",
+    label: "Checks",
+    caption: "Quotes that don't match their source are dropped.",
+  },
 ] as const;
 
 type Tab = (typeof TABS)[number]["id"];
@@ -65,17 +93,23 @@ export function Showcase() {
             <aside className="hidden border-r bg-sidebar p-3 md:block" aria-hidden>
               <div className="flex items-center gap-2 px-1.5 py-1">
                 <OrbioMark className="size-6" />
-                <span className="text-sm font-semibold">Orbio</span>
+                <Wordmark className="text-base" />
               </div>
               <ul className="mt-4 grid gap-0.5 text-[13px]">
                 {[
                   [LayoutDashboard, "Overview", false],
+                  [CalendarDays, "Planner", false],
                   [ListChecks, "Research runs", true],
-                  [FileText, "Posts", false],
                 ].map(([Icon, l, on]) => {
                   const I = Icon as typeof LayoutDashboard;
                   return (
-                    <li key={l as string} className={cn("flex items-center gap-2 rounded-md px-2 py-1.5", on ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-muted-foreground")}>
+                    <li
+                      key={l as string}
+                      className={cn(
+                        "flex items-center gap-2 rounded-md px-2 py-1.5",
+                        on ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-muted-foreground",
+                      )}
+                    >
                       <I className="size-3.5" /> {l as string}
                     </li>
                   );
@@ -108,51 +142,91 @@ function ScreenHead({ title, meta }: { title: string; meta: string }) {
   );
 }
 
-const STEP_STATE = ["done", "done", "run", "wait", "wait", "wait", "wait"] as const;
-const STEP_LABEL = ["Read", "Plan", "Find", "Judge", "Stories", "Check", "Posts"]; // short forms of STEPS in lib/types
+const PHASE_LABEL = ["Understanding your product", "Listening to your market", "Finding what matters", "Creating your content"]; // PHASES in lib/types
 
 function ResearchScreen() {
   return (
     <div className="grid gap-5">
       <ScreenHead title="Web search for AI agents" meta="Running · 1m 12s" />
-      <div className="rounded-xl border">
-        <div className="flex items-center justify-between border-b bg-brand-soft/60 px-4 py-3">
-          <span className="flex items-center gap-2 text-sm font-medium">
-            <span className="size-2 animate-dot rounded-full bg-brand" /> Finding real conversations
-          </span>
-          <span className="font-data text-lg leading-none font-black text-brand">03/07</span>
+      <div className="overflow-hidden rounded-xl border">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0">
+            <span className="flex items-center gap-2 text-sm font-medium">
+              <span className="size-2 animate-dot rounded-full bg-brand" /> Listening to your market
+            </span>
+            <span className="mt-0.5 block truncate text-xs text-muted-foreground">Finding where your buyers talk about this problem</span>
+          </div>
+          <span className="font-data text-lg leading-none font-black text-brand">38%</span>
         </div>
-        <div className="grid grid-cols-7 gap-1.5 p-4 sm:gap-2">
-          {STEP_STATE.map((st, s) => (
-            <div key={s} className="grid gap-1.5">
-              <div className="grid w-fit grid-cols-5 gap-[2px] sm:gap-[3px]">
-                {Array.from({ length: 15 }, (_, i) => (
+        <div className="grid gap-2.5 border-t bg-muted/30 px-4 py-3">
+          <div className="grid grid-cols-4">
+            {PHASE_LABEL.map((l, i) => {
+              const lit = [24, 13, 0, 0][i];
+              return (
+                <div key={l} className="grid content-start gap-2">
+                  <div className="flex items-center" aria-hidden>
+                    <div className="grid w-fit shrink-0 grid-cols-8 gap-[2px] sm:gap-[3px]">
+                      {Array.from({ length: 24 }, (_, d) => {
+                        const order = (d % 8) * 3 + Math.floor(d / 8);
+                        const on = order < lit;
+                        const pulse = i === 1 && !on && order < lit + 4;
+                        return (
+                          <span
+                            key={d}
+                            className={cn("size-[4px] rounded-full sm:size-[5px]", on ? "bg-brand" : pulse ? "animate-dot bg-brand" : "bg-border")}
+                            style={
+                              pulse
+                                ? {
+                                    animationDelay: `${(d % 8) * 110 + Math.floor(d / 8) * 70}ms`,
+                                  }
+                                : undefined
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                    {i < 3 && <span className={cn("mx-1.5 h-0.5 min-w-1.5 flex-1 rounded-full sm:mx-2", i === 0 ? "bg-brand" : "bg-border")} />}
+                  </div>
                   <span
-                    key={i}
-                    className={cn("size-[4px] rounded-full sm:size-[6px]", st === "done" ? "bg-brand" : st === "run" ? "animate-dot bg-brand" : "bg-border")}
-                    style={st === "run" ? { animationDelay: `${(i % 5) * 110 + Math.floor(i / 5) * 70}ms` } : undefined}
-                  />
-                ))}
-              </div>
-              <span className="hidden text-[10px] text-muted-foreground sm:block">{STEP_LABEL[s]}</span>
-            </div>
-          ))}
+                    className={cn(
+                      "pr-1.5 text-[10px] leading-tight sm:text-[11px]",
+                      i === 1 ? "font-medium text-foreground" : i < 1 ? "text-muted-foreground" : "text-muted-foreground/60",
+                    )}
+                  >
+                    {l}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
-      <ul className="grid gap-2">
-        {[
-          ["reddit", "r/aiagents", "Building an agent that needs live web data, the fetch part keeps killing it"],
-          ["x", "X", "Isn't everyone using SerpApi (i.e., scraping Google) under the hood for the hard queries?"],
-          ["hn", "Hacker News", "Ask HN: How do you find and format public data for your apps?"],
-          ["stackoverflow", "Stack Overflow", "python requests bot detection?"],
-        ].map(([p, src, t], i) => (
-          <li key={i} className="flex min-w-0 items-center gap-3 rounded-lg border px-3 py-2.5 text-sm" style={{ animationDelay: `${i * 60}ms` }}>
-            <PlatformIcon platform={p as Platform} className="size-3.5" />
-            <span className="w-20 shrink-0 truncate text-xs text-muted-foreground sm:w-28">{src}</span>
-            <span className="min-w-0 truncate">{t}</span>
-          </li>
-        ))}
-      </ul>
+      <dl className="grid gap-px overflow-hidden rounded-xl border bg-border text-sm sm:grid-cols-3">
+        <div className="grid gap-1.5 bg-background p-3">
+          <dt className="text-xs text-muted-foreground">Sources</dt>
+          <dd className="flex items-center gap-1.5">
+            {(["reddit", "x", "hn", "github", "stackoverflow", "reviews"] as Platform[]).map((p) => (
+              <PlatformIcon key={p} platform={p} className="size-3.5" />
+            ))}
+            <span className="text-xs text-muted-foreground">+ your forum</span>
+          </dd>
+        </div>
+        <div className="grid gap-1.5 bg-background p-3">
+          <dt className="text-xs text-muted-foreground">Posts</dt>
+          <dd className="font-medium">5, each for X and LinkedIn</dd>
+        </div>
+        <div className="grid gap-1.5 bg-background p-3">
+          <dt className="text-xs text-muted-foreground">Tone</dt>
+          <dd className="flex flex-wrap gap-1.5 text-xs">
+            <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5">
+              <BrandIcon id="x" className="size-3" /> Twitter style
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5">
+              <BrandIcon id="linkedin" className="size-3" /> Professional
+            </span>
+          </dd>
+        </div>
+      </dl>
     </div>
   );
 }
@@ -160,13 +234,13 @@ function ResearchScreen() {
 function StoriesScreen() {
   return (
     <div className="grid gap-5">
-      <ScreenHead title="AI agent developer needs reliable live web data" meta="5 people raised this" />
+      <ScreenHead title="Agent builders can't get reliable live web data" meta="5 people raised this · 2 posts" />
       <dl className="grid gap-x-6 gap-y-2.5 text-sm sm:grid-cols-[120px_minmax(0,1fr)]">
         <dt className="text-muted-foreground">Who</dt>
         <dd>A developer building an AI agent that requires real-time web information</dd>
         <dt className="text-muted-foreground">What broke</dt>
         <dd>Scraping was not a viable approach, DuckDuckGo API results were limited for complex queries, and the fetch part kept failing</dd>
-        <dt className="text-muted-foreground">How it helps</dt>
+        <dt className="text-muted-foreground">With Olostep</dt>
         <dd>The Answers API searches the web in natural language and returns AI-powered answers in JSON, with the sources used for each answer</dd>
       </dl>
       <ul className="grid gap-3">
@@ -197,8 +271,8 @@ function PostsScreen() {
           <span className="font-mono text-xs text-muted-foreground">232/280</span>
         </div>
         <p className="rounded-lg border p-4 text-sm leading-relaxed">
-          The fetch step in agent projects keeps breaking. Our Answers API does natural-language web search, returns AI-powered JSON answers with sources,
-          backed by live scraping and crawling. No scraping code needed.
+          The fetch step in agent projects keeps breaking. Our Answers API does natural-language web search, returns AI-powered JSON answers with sources, backed by live scraping
+          and crawling. No scraping code needed.
         </p>
         <div className="flex gap-2">
           <span className="rounded-full border px-3 py-1 text-xs">Copy</span>

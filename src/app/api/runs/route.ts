@@ -2,14 +2,20 @@ import { provider } from "@/lib/llm";
 import { after, connection, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { newRun, runPipeline } from "@/lib/pipeline";
+import { visibleRuns } from "@/lib/access";
+import { getSession } from "@/lib/auth";
 import { createRun, listRuns } from "@/lib/store";
-import type { Depth } from "@/lib/types";
+import { classifyLink } from "@/lib/links";
+import { ALL_SOURCES, MAX_LINKS, POST_COUNT, parseTone, type Depth, type Net, type Platform, type ToneChoice } from "@/lib/types";
 
 export const maxDuration = 800;
 
+// Accounts run on Orbio's DeepSeek and Olostep keys for now, so each gets a daily allowance.
+const ACCOUNT_RUNS_PER_DAY = Number(process.env.ACCOUNT_RUNS_PER_DAY ?? 5);
+
 export async function GET() {
   await connection();
-  const runs = (await listRuns()).map((r) => ({
+  const runs = (await visibleRuns()).map((r) => ({
     id: r.id,
     createdAt: r.createdAt,
     status: r.status,
@@ -21,6 +27,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Log in to continue." }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   const productUrl = String(body.productUrl ?? "").trim();
   const docsUrl = String(body.docsUrl ?? "").trim();
@@ -32,11 +40,66 @@ export async function POST(req: Request) {
   if (docsUrl && !isUrl(docsUrl)) return NextResponse.json({ error: "The docs link must start with https://" }, { status: 400 });
   if (feature.length < 3) return NextResponse.json({ error: "Say which feature to promote." }, { status: 400 });
   if (buyer.length < 3) return NextResponse.json({ error: "Say who the buyer is." }, { status: 400 });
+  if (!session.open) {
+    const since = Date.now() - 86_400_000;
+    const today = (await listRuns()).filter((r) => r.owner === session.uid && r.createdAt > since).length;
+    if (today >= ACCOUNT_RUNS_PER_DAY) {
+      return NextResponse.json({ error: `You've used today's ${ACCOUNT_RUNS_PER_DAY} research runs. Orbio provides the research keys for now, so runs are limited per day.` }, { status: 429 });
+    }
+  }
+  // Where to look. Leaving it out means every source.
+  let sources: Platform[] | undefined;
+  if (body.sources !== undefined) {
+    if (!Array.isArray(body.sources) || body.sources.some((s: unknown) => !ALL_SOURCES.includes(s as Platform))) {
+      return NextResponse.json({ error: "Unknown source" }, { status: 400 });
+    }
+    sources = ALL_SOURCES.filter((s) => body.sources.includes(s));
+    if (sources.length < 2) return NextResponse.json({ error: "Pick at least 2 places to look." }, { status: 400 });
+    if (sources.length === ALL_SOURCES.length) sources = undefined;
+  }
+  // The user's own pages and sites.
+  const rawLinks: unknown[] = Array.isArray(body.links) ? body.links : [];
+  const links = [...new Set(rawLinks.map((l) => (typeof l === "string" ? classifyLink(l)?.url : undefined)))].filter((l): l is string => !!l);
+  if (rawLinks.length && links.length !== rawLinks.length) return NextResponse.json({ error: "Each of your sources must be a full web address, starting with https://" }, { status: 400 });
+  if (links.length > MAX_LINKS) return NextResponse.json({ error: `Add at most ${MAX_LINKS} of your own sources.` }, { status: 400 });
+  let postCounts: Record<Net, number> | undefined;
+  if (body.postCounts !== undefined) {
+    const x = Number(body.postCounts?.x);
+    const linkedin = Number(body.postCounts?.linkedin);
+    const ok = (n: number) => Number.isInteger(n) && n >= 0 && n <= POST_COUNT.max;
+    if (!ok(x) || !ok(linkedin) || x + linkedin === 0) {
+      return NextResponse.json({ error: `Choose 0 to ${POST_COUNT.max} posts for each network, and at least 1 in all.` }, { status: 400 });
+    }
+    postCounts = { x, linkedin };
+  }
+  const count = postCounts ? Math.max(postCounts.x, postCounts.linkedin) : Number(body.postCount ?? POST_COUNT.default);
+  if (!Number.isInteger(count) || count < POST_COUNT.min || count > POST_COUNT.max) {
+    return NextResponse.json({ error: `Choose between ${POST_COUNT.min} and ${POST_COUNT.max} posts.` }, { status: 400 });
+  }
+  let tones: Record<Net, ToneChoice> | undefined;
+  if (body.tones !== undefined) {
+    const x = parseTone(body.tones?.x);
+    const linkedin = parseTone(body.tones?.linkedin);
+    if (!x || !linkedin) return NextResponse.json({ error: "Choose a tone for each network, and describe a custom tone in a few words." }, { status: 400 });
+    tones = { x, linkedin };
+  }
   if (!provider()) return NextResponse.json({ error: "Add DEEPSEEK_API_KEY or ANTHROPIC_API_KEY to .env.local" }, { status: 500 });
 
   const id = randomUUID().slice(0, 8);
-  const run = newRun(id, { productUrl, docsUrl: docsUrl || undefined, feature, buyer, depth });
+  const run = newRun(id, {
+    productUrl,
+    docsUrl: docsUrl || undefined,
+    feature,
+    buyer,
+    depth,
+    postCount: count,
+    ...(postCounts && postCounts.x !== postCounts.linkedin ? { postCounts } : {}),
+    ...(sources ? { sources } : {}),
+    ...(links.length ? { links } : {}),
+    ...(tones ? { tones } : {}),
+  });
   run.model = `${provider()!.name} (${provider()!.model})`;
+  if (!session.open) run.owner = session.uid;
   await createRun(run);
   after(() => runPipeline(run));
   return NextResponse.json({ id });

@@ -4,6 +4,8 @@ import { EngineGlyph } from "@/components/engine-glyph";
 import { PageBody, PageHeader } from "@/components/page-header";
 import { NewRunForm } from "@/components/new-run-form";
 import { PlatformStack } from "@/components/platform-icon";
+import { ALL_SOURCES } from "@/lib/types";
+
 import { Skeleton } from "@/components/ui/skeleton";
 
 const HOW = [
@@ -11,9 +13,13 @@ const HOW = [
   {
     icon: MessagesSquare,
     title: "Finds conversations",
-    text: "It searches public discussions for recurring problems and checks each quote against the original text.",
+    text: "It searches social posts, Q&A, GitHub issues and reviews for recurring problems, and checks each quote against the original text.",
   },
-  { icon: SquarePen, title: "Drafts your posts", text: "Orbio checks each story’s main claim, then uses verified quotes and product facts to draft posts for X and LinkedIn." },
+  {
+    icon: SquarePen,
+    title: "Creates your content",
+    text: "Orbio writes the number of posts you ask for, each from a different angle and in the tone you pick. Every post is checked before you see it.",
+  },
 ];
 
 export default function NewResearchPage() {
@@ -51,7 +57,7 @@ export default function NewResearchPage() {
               </ol>
               <div className="grid gap-3 border-t pt-5 text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <PlatformStack platforms={["x", "reddit", "hn", "indiehackers", "producthunt", "stackoverflow"]} />
+                  <PlatformStack platforms={ALL_SOURCES} />
                 </div>
               </div>
             </aside>

@@ -10,7 +10,9 @@ export function DotOrbit({ className }: { className?: string }) {
   return (
     <svg viewBox="-240 -240 480 480" className={className} aria-hidden>
       {RINGS.map((ring, ri) => (
-        <g key={ri} className="origin-center animate-orbit" style={{ animationDuration: `${80 + ri * 30}s`, animationDirection: ri % 2 ? "reverse" : "normal" }}>
+        // fill-box makes each ring spin around its own center. The default (view-box) spins it around the
+        // SVG's corner, which carried the dots out of view after a few seconds.
+        <g key={ri} className="origin-center animate-orbit [transform-box:fill-box]" style={{ animationDuration: `${80 + ri * 30}s`, animationDirection: ri % 2 ? "reverse" : "normal" }}>
           {Array.from({ length: ring.n }, (_, i) => {
             const t = i / ring.n;
             const a = t * Math.PI * 2;

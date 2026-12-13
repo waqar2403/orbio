@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, use, useState } from "react";
 import { Copy, Pencil } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ProductLogo } from "./product-logo";
 import { Button } from "@/components/ui/button";
 import { BrandIcon, PlatformStack } from "@/components/platform-icon";
 import { cn } from "@/lib/utils";
@@ -42,12 +43,14 @@ function Author({ item, net, profile }: AuthorProps & { profile?: PostProfile })
   const placeholder = net === "x" ? `@${item.domain.split(".")[0]}` : item.domain;
   const identity = (
     <>
-      <Avatar key={net} className="size-9 after:hidden">
-        {profile?.picture && <AvatarImage src={profile.picture} alt="" referrerPolicy="no-referrer" />}
-        <AvatarFallback className="bg-brand-soft text-sm font-semibold text-brand-ink">
-          {item.product.charAt(0).toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
+      {profile?.picture ? (
+        <Avatar key={net} className="size-9 after:hidden">
+          <AvatarImage src={profile.picture} alt="" referrerPolicy="no-referrer" />
+          <AvatarFallback className="bg-brand-soft text-sm font-semibold text-brand-ink">{item.product.charAt(0).toUpperCase()}</AvatarFallback>
+        </Avatar>
+      ) : (
+        <ProductLogo domain={item.domain} name={item.product} className="rounded-full" />
+      )}
       <span className="min-w-0 leading-tight">
         <span className="block truncate text-sm font-semibold">{profile?.name ?? item.product}</span>
         <span className="block truncate text-xs text-muted-foreground">{profile?.username ? `@${profile.username}` : placeholder}</span>
@@ -78,10 +81,10 @@ export function PostGrid({ items, net }: { items: PostItem[]; net: Net }) {
 }
 
 function PostPreview({ item, net, wide }: { item: PostItem; net: Net; wide: boolean }) {
-  const href = postHref(item.runId, item.storyId, net);
+  const href = postHref(item.runId, item.postId, net);
   const text = item[net];
   return (
-    <article className="flex min-w-0 flex-col rounded-2xl border bg-card">
+    <article className="flex min-w-0 flex-col rounded-xl border bg-card">
       <div className="flex items-center justify-between gap-3 border-b px-4 py-2.5 text-xs text-muted-foreground">
         <Link href={href} className="min-w-0 truncate hover:text-foreground">
           {item.storyTitle}
@@ -104,7 +107,7 @@ function PostPreview({ item, net, wide }: { item: PostItem; net: Net; wide: bool
           {net === "x" ? `${xLength(item.x)}/${X_LIMIT}` : `${text.trim().split(/\s+/).length} words`}
         </span>
         <div className="ml-auto sm:ml-1">
-          <PostizMenu key={net} net={net} runId={item.runId} storyId={item.storyId} entry={item.deliveries[net]} media={item.media} />
+          <PostizMenu key={net} net={net} runId={item.runId} postId={item.postId} entry={item.deliveries[net]} media={item.media} />
         </div>
       </div>
     </article>
@@ -115,7 +118,7 @@ function PostPreview({ item, net, wide }: { item: PostItem; net: Net; wide: bool
 export function PostBody({ item, net, wide, entry }: AuthorProps & { wide?: boolean; entry?: DemoDelivery }) {
   const [expanded, setExpanded] = useState(false);
   const media = entry?.media ?? item.media;
-  const card = mediaPreview(item.runId, item.storyId, media);
+  const card = mediaPreview(item.runId, item.postId, media);
   const saved = entry?.content.lastIndexOf("\n\n") ?? -1;
   const text = entry && saved >= 0 ? entry.content.slice(0, saved) : item[net];
   const link = entry && saved >= 0 ? entry.content.slice(saved + 2) : item.link;

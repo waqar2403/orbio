@@ -2,14 +2,19 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { listRuns } from "@/lib/store";
+import { visibleRuns } from "@/lib/access";
+import { getSession } from "@/lib/auth";
+import { hostname } from "@/lib/format";
 
 async function Shell({ children }: { children: React.ReactNode }) {
   await connection();
-  const runs = await listRuns();
+  const [runs, session] = await Promise.all([visibleRuns(), getSession()]);
   return (
     <SidebarProvider>
-      <AppSidebar running={runs.filter((r) => r.status === "running").length} credits={runs.reduce((n, r) => n + r.credits, 0)} />
+      <AppSidebar
+        runs={runs.map((r) => ({ id: r.id, name: r.brief?.name ?? hostname(r.input.productUrl), feature: r.input.feature, status: r.status }))}
+        user={session && !session.open ? { email: session.email, demo: !!session.demo } : null}
+      />
       <SidebarInset className="min-w-0">{children}</SidebarInset>
     </SidebarProvider>
   );

@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { BrandIcon } from "@/components/platform-icon";
 import { NetToggle, PostBody } from "@/components/post-preview";
 import { ResearchSelector } from "@/components/ready-posts";
+import { AutoScheduleButton } from "@/components/auto-schedule";
 import { localDate, PostizMenu, updatePlanner, useDeliveryClock } from "@/components/postiz-menu";
 import { PlannerCalendar, dayLabel, dragPost, sameDay, timeLabel, type CalendarEntry } from "./planner-calendar";
 import { formatDate, postHref } from "@/lib/format";
@@ -20,7 +21,7 @@ import type { PostGroup, PostItem } from "@/lib/posts";
 import type { DemoDelivery, Net } from "@/lib/types";
 
 const networks = ["x", "linkedin"] as const;
-const available = (item: PostItem, net: Net) => !item.deliveries[net] || item.deliveries[net].status === "draft";
+const available = (item: PostItem, net: Net) => item.nets.includes(net) && (!item.deliveries[net] || item.deliveries[net].status === "draft");
 type Selection = { item: PostItem; net: Net };
 type Panel = { day: Date } | { selection: Selection; when?: number };
 
@@ -37,7 +38,7 @@ function suggestedTime(day?: Date, hour?: number, previous?: number) {
   return date.getTime();
 }
 
-export function Planner({ groups }: { groups: PostGroup[] }) {
+export function Planner({ groups, live = [] }: { groups: PostGroup[]; live?: string[] }) {
   // Calendar dates and the schedule input both use the browser's local time.
   use(browser("The calendar needs the viewer’s time zone."));
   const router = useRouter();
@@ -47,7 +48,7 @@ export function Planner({ groups }: { groups: PostGroup[] }) {
   const [net, setNet] = useState<Net>(params.get("network") === "linkedin" ? "linkedin" : "x");
   const [cursor, setCursor] = useState(() => {
     const run = groups.find((g) => g.id === runId);
-    const entry = run?.items.find((i) => i.storyId === params.get("story"))?.deliveries[net];
+    const entry = run?.items.find((i) => i.postId === params.get("post"))?.deliveries[net];
     return entry ? new Date(entry.publishAt ?? entry.at) : today;
   });
   const defaultDay = cursor > today && !sameDay(cursor, today) ? cursor : undefined;
@@ -98,13 +99,16 @@ export function Planner({ groups }: { groups: PostGroup[] }) {
     <div className="grid min-w-0 grid-cols-1 gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Planner</h1>
-          <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium">
-            <BrandIcon id="postiz" className="size-3.5" /> Postiz demo
+          <h1 className="text-[28px] leading-tight font-medium tracking-[-0.025em]">Planner</h1>
+          <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium" title={live.length ? live.join(", ") : undefined}>
+            <BrandIcon id="postiz" className="size-3.5" /> {live.length ? "Your Postiz" : "Postiz demo"}
           </span>
         </div>
         {groups.length ? (
-          <Button onClick={() => schedule()} disabled={!hasChoices}><Plus /> Schedule post</Button>
+          <div className="flex flex-wrap gap-2">
+            <AutoScheduleButton groups={groups} live={live.length > 0} runId={selected?.id} />
+            <Button onClick={() => schedule()} disabled={!hasChoices}><Plus /> Schedule post</Button>
+          </div>
         ) : <Button asChild><Link href="/research/new"><Plus /> New research</Link></Button>}
       </div>
       {!!groups.length && <ResearchSelector groups={groups} value={selected?.id ?? "all"} onChange={setRunId} includeAll />}
@@ -157,7 +161,7 @@ function Unscheduled({ groups, net, onNet, choose }: {
   const ready = groups.map((group) => ({ ...group, items: group.items.filter((i) => available(i, net)) })).filter((g) => g.items.length);
   const count = ready.reduce((sum, group) => sum + group.items.length, 0);
   return (
-    <aside aria-label="Unscheduled" className="grid min-w-0 grid-cols-1 content-start gap-4 rounded-2xl border bg-card p-4">
+    <aside aria-label="Unscheduled" className="grid min-w-0 grid-cols-1 content-start gap-4 rounded-xl border bg-card p-4">
       <div>
         <h2 className="flex items-center gap-2 font-semibold tracking-tight">
           Unscheduled <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{count}</span>
@@ -218,7 +222,7 @@ function PostDialog({ selection, when, groups, now, onChange, onSave }: PostDial
     if (!(date.getTime() > Date.now())) return toast.error("Pick a time in the future.");
     setSaving(true);
     try {
-      const result = await updatePlanner({ runId: item.runId, storyId: item.storyId, net, fromPlanner: !!entry }, "schedule", date);
+      const result = await updatePlanner({ runId: item.runId, postId: item.postId, net, fromPlanner: !!entry }, "schedule", date);
       onSave(result);
       toast.success(`${channels[net].name} · Scheduled for ${formatDate(date.getTime())}`);
     } catch (error) {
@@ -267,10 +271,10 @@ function PostDialog({ selection, when, groups, now, onChange, onSave }: PostDial
       </div>
       <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2">
         <Button asChild variant="ghost" size="sm" className="mr-auto">
-          <Link href={postHref(item.runId, item.storyId, net)}><Pencil /> Edit</Link>
+          <Link href={postHref(item.runId, item.postId, net)}><Pencil /> Edit</Link>
         </Button>
         {entry && (
-          <PostizMenu key={item.key + net} runId={item.runId} storyId={item.storyId} net={net} entry={entry} media={entry.media} fromPlanner onChange={onChange} />
+          <PostizMenu key={item.key + net} runId={item.runId} postId={item.postId} net={net} entry={entry} media={entry.media} fromPlanner onChange={onChange} />
         )}
         {when && (
           <Button onClick={save} disabled={saving || !time}>

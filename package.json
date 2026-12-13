@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:migrate": "node --env-file=.env.local scripts/migrate-runs.mjs"
+    "db:migrate": "node --env-file=.env.local scripts/migrate-runs.mjs",
+    "db:import": "node --env-file=.env.local scripts/import-to-supabase.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

@@ -45,12 +45,12 @@ export function localDate(time?: number) {
 
 type Action = "draft" | "schedule" | "publish" | "remove";
 
-export async function updatePlanner({ runId, storyId, net, fromPlanner }: MenuProps, type: Action, date?: Date) {
+export async function updatePlanner({ runId, postId, net, fromPlanner }: MenuProps, type: Action, date?: Date) {
   const res = await fetch("/api/postiz", {
     method: type === "remove" ? "DELETE" : "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      runId, storyId, integrationId: channels[net].id, type, fromPlanner,
+      runId, postId, integrationId: channels[net].id, type, fromPlanner,
       date: date?.toISOString(),
     }),
   });
@@ -61,7 +61,7 @@ export async function updatePlanner({ runId, storyId, net, fromPlanner }: MenuPr
 
 type MenuProps = {
   runId: string;
-  storyId: string;
+  postId: string;
   net: Net;
   media?: MediaChoice;
   entry?: DemoDelivery;
@@ -70,7 +70,7 @@ type MenuProps = {
   onChange?: (entry?: DemoDelivery) => void;
 };
 
-export function PostizMenu({ runId, storyId, net, media, entry, fromPlanner = false, disabled, onChange }: MenuProps) {
+export function PostizMenu({ runId, postId, net, media, entry, fromPlanner = false, disabled, onChange }: MenuProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [refreshing, refresh] = useTransition();
@@ -80,7 +80,7 @@ export function PostizMenu({ runId, storyId, net, media, entry, fromPlanner = fa
   const status = entry && deliveryStatus(entry, now);
   const Icon = status ? icons[status] : Send;
   const channel = channels[net];
-  const plannerUrl = `/planner?${new URLSearchParams({ run: runId, story: storyId, network: net })}`;
+  const plannerUrl = `/planner?${new URLSearchParams({ run: runId, post: postId, network: net })}`;
   const pending = busy || refreshing;
   const scheduled = status === "scheduled";
   const attachment = mediaNames[media?.kind ?? "quote"];
@@ -90,7 +90,7 @@ export function PostizMenu({ runId, storyId, net, media, entry, fromPlanner = fa
     if (type === "schedule" && !(date.getTime() > Date.now())) return toast.error("Pick a time in the future.");
     setBusy(true);
     try {
-      const changed = await updatePlanner({ runId, storyId, net, fromPlanner }, type, type === "schedule" ? date : undefined);
+      const changed = await updatePlanner({ runId, postId, net, fromPlanner }, type, type === "schedule" ? date : undefined);
       setDialog(null);
       onChange?.(changed);
       refresh(() => router.refresh());
@@ -182,8 +182,8 @@ export function PostizMenu({ runId, storyId, net, media, entry, fromPlanner = fa
                 <DialogDescription>The Postiz demo marks this post as published at the selected time. Nothing goes live.</DialogDescription>
               </DialogHeader>
               <div className="grid min-w-0 gap-2">
-                <label className="text-xs font-medium" htmlFor={`publish-${runId}-${storyId}-${net}`}>Publish time · {Intl.DateTimeFormat().resolvedOptions().timeZone}</label>
-                <Input id={`publish-${runId}-${storyId}-${net}`} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+                <label className="text-xs font-medium" htmlFor={`publish-${runId}-${postId}-${net}`}>Publish time · {Intl.DateTimeFormat().resolvedOptions().timeZone}</label>
+                <Input id={`publish-${runId}-${postId}-${net}`} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
                 <span className="text-xs text-muted-foreground">{attachment} attached</span>
               </div>
               <DialogFooter>

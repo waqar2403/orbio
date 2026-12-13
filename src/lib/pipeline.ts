@@ -1,14 +1,23 @@
-import { hostname, X_LIMIT, xLength } from "./format";
+import { hostname } from "./format";
+import { autoScheduleFinished } from "./auto-schedule";
 import { z } from "zod";
+import { checkPost, opening, planSlots, usableStories, utm, writePost, type Draft, type Slot } from "./content";
 import { provider, structured } from "./llm";
 
 const writer = () => provider()?.name ?? "The model";
 import * as olostep from "./olostep";
 import { parseXSearch } from "./xposts";
+import { githubIssueSearch, parseGitHubIssues } from "./github-issues";
+import { quoteIsInSource } from "./quotes";
+import { classifyLink, type CustomLink } from "./links";
 import { saveRun } from "./store";
-import {
+import { NETS,
+  ALL_SOURCES,
+  DEFAULT_TONES,
   DEPTHS,
+  POST_COUNT,
   PLATFORM_LABEL,
+  SOURCE_GROUPS,
   STEPS,
   type OlostepEndpoint,
   type PlannedQuery,
@@ -30,30 +39,19 @@ const DOMAINS: Record<Exclude<Platform, "x">, string[]> = {
   indiehackers: ["indiehackers.com"],
   producthunt: ["producthunt.com"],
   stackoverflow: ["stackoverflow.com"],
+  quora: ["quora.com"],
+  github: ["github.com"],
+  reviews: ["g2.com", "capterra.com", "trustradius.com"],
+  web: [],
 };
 
-// ---------- quote checking: a quote counts only if it is really in the source ----------
+// GitHub search also returns repos and READMEs: keep only issues and discussions, where users report problems.
+const GITHUB_THREAD = /^https?:\/\/github\.com\/[^/]+\/[^/]+\/(issues|discussions)\/\d+/i;
 
-function norm(s: string) {
-  return s
-    .toLowerCase()
-    .replace(/[‘’‚‛]/g, "'")
-    .replace(/[“”„‟]/g, '"')
-    .replace(/[*_`#>\[\]()]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-export function quoteIsInSource(quote: string, source: string): boolean {
-  const src = norm(source);
-  const parts = quote
-    .split(/\.\.\.|…/)
-    .map((p) => norm(p).replace(/^["']|["']$/g, "").trim())
-    .filter((p) => p.length > 0);
-  if (!parts.length) return false;
-  if (parts.join(" ").length < 15) return false;
-  return parts.every((p) => src.includes(p));
-}
+const sourcesOf = (run: Run): Platform[] => {
+  const picked = (run.input.sources ?? []).filter((p) => ALL_SOURCES.includes(p));
+  return picked.length ? picked : ALL_SOURCES;
+};
 
 // ---------- run bookkeeping ----------
 
@@ -235,7 +233,7 @@ async function readProduct(t: Tracker) {
 
 // ---------- step 2: plan searches ----------
 
-const PLATFORMS = ["x", "reddit", "hn", "indiehackers", "producthunt", "stackoverflow"] as const;
+const PLATFORMS = ["x", "reddit", "hn", "indiehackers", "producthunt", "stackoverflow", "quora", "github", "reviews"] as const;
 
 const PlanSchema = z.object({
   queries: z.array(
@@ -257,6 +255,9 @@ const QUERY_RULES =
   "- hn: 'Ask HN' style or a technical discussion topic, 4 to 10 words.\n" +
   "- stackoverflow: a how-to or error question, 5 to 12 words, naming the stack if the buyer is a developer.\n" +
   "- indiehackers and producthunt: a founder asking for tools or alternatives, 4 to 10 words.\n" +
+  "- quora: a plain question someone outside the field would ask, 6 to 14 words.\n" +
+  "- github: an issue title a user files when something breaks: the error or symptom plus the library or tool involved, 4 to 10 words.\n" +
+  "- reviews: one tool buyers use today, from the list of alternatives, plus the complaint, 3 to 8 words (for example: ToolName pricing unpredictable at scale).\n" +
   "- No two searches may say the same thing in different words. Skip a platform if this buyer is not there.";
 
 function normQ(q: string) {
@@ -272,31 +273,49 @@ function tidyPlan(t: Tracker, raw: z.infer<typeof PlanSchema>["queries"], limit:
   const sets: Set<string>[] = [...existing];
   const perPlatform: Record<string, number> = {};
   const cap = Math.max(2, Math.ceil(limit / 3));
-  for (const q of raw) {
+  const allowed = new Set(sourcesOf(t.run));
+  const candidates = raw.filter((q) => {
+    if (!allowed.has(q.platform)) return false;
     const n = normQ(q.query);
     const words = n.split(" ").filter(Boolean);
-    if (words.length < 2 || words.length > 14) continue;
-    if (n.includes(name) || (nameWords.length && nameWords.every((w) => n.includes(w)))) continue;
-    const set = new Set(words);
+    if (words.length < 2 || words.length > 14) return false;
+    return !(n.includes(name) || (nameWords.length && nameWords.every((w) => n.includes(w))));
+  });
+  const used = new Set<(typeof raw)[number]>();
+  const position = new Map<(typeof raw)[number], number>();
+  const tryKeep = (q: (typeof raw)[number]) => {
+    if (used.has(q) || kept.length >= limit || (perPlatform[q.platform] ?? 0) >= cap) return false;
+    const set = new Set(normQ(q.query).split(" ").filter(Boolean));
     const dup = sets.some((s) => {
       const inter = [...set].filter((w) => s.has(w)).length;
       return inter / Math.min(set.size, s.size) > 0.75;
     });
-    if (dup || (perPlatform[q.platform] ?? 0) >= cap) continue;
+    if (dup) return false;
     let query = q.query.trim();
     if (q.platform === "x" && !/lang:/.test(query)) query += " lang:en";
-    kept.push({ ...q, query });
+    const item = { ...q, query };
+    kept.push(item);
+    position.set(item, raw.indexOf(q));
+    used.add(q);
     sets.push(set);
     perPlatform[q.platform] = (perPlatform[q.platform] ?? 0) + 1;
-    if (kept.length >= limit) break;
-  }
-  return kept.map((q) => ({ platform: q.platform, query: q.query, why: q.why, angle: q.angle, round }));
+    return true;
+  };
+  // First one search from each kind of source the run uses, so a short run still reaches
+  // issues, reviews and Q&A, not only social sites. Then the rest in the model's order.
+  if (round === 1) for (const g of SOURCE_GROUPS) candidates.find((q) => g.platforms.includes(q.platform) && tryKeep(q));
+  for (const q of candidates) tryKeep(q);
+  return kept
+    .sort((a, b) => position.get(a)! - position.get(b)!)
+    .map((q) => ({ platform: q.platform, query: q.query, why: q.why, angle: q.angle, round }));
 }
 
 async function planSearches(t: Tracker) {
   const d = depthOf(t);
   await t.start("plan", `${writer()} is planning where buyers talk about this problem`);
   const b = t.run.brief!;
+  const sources = sourcesOf(t.run);
+  const social = (["x", "reddit"] as Platform[]).filter((p) => sources.includes(p));
   const { data, usage } = await structured({
     effort: "medium",
     schema: PlanSchema,
@@ -305,10 +324,19 @@ async function planSearches(t: Tracker) {
       `Product (never search for it): ${b.name}: ${b.oneLiner}\nFeature: ${b.featureSummary}\nBuyer: ${t.run.input.buyer}\n` +
       `Problems it solves:\n- ${b.problemsSolved.join("\n- ")}\n` +
       (b.alternatives?.length ? `What buyers use today: ${b.alternatives.join(", ")}\n` : "") +
-      `\nWrite ${d.queries + 4} searches. Give X and Reddit at least ${Math.max(2, Math.floor(d.queries / 4))} each, and use every angle at least once.`,
+      `\nSearch only these sources: ${sources.join(", ")}.\n` +
+      `Write ${d.queries + 4} searches spread across them, with at least one for each of these groups: ` +
+      SOURCE_GROUPS.filter((g) => g.platforms.some((p) => sources.includes(p)))
+        .map((g) => `${g.label} (${g.platforms.filter((p) => sources.includes(p)).join(", ")})`)
+        .join("; ") +
+      ". " +
+      (social.length ? `Give ${social.map((p) => PLATFORM_LABEL[p]).join(" and ")} at least ${Math.max(2, Math.floor(d.queries / 4))} each. ` : "") +
+      "Use every angle at least once.",
   });
   t.tokens(usage);
-  t.run.queries = tidyPlan(t, data.queries, d.queries, 1);
+  // Each whole site the user added is searched once, in place of a planned search, so credits stay the same.
+  const sites = (t.run.input.links ?? []).filter((l) => classifyLink(l)?.kind === "site").length;
+  t.run.queries = tidyPlan(t, data.queries, Math.max(3, d.queries - sites), 1);
   const angles = [...new Set(t.run.queries.map((q) => q.angle))].join(", ");
   await t.log(`Kept ${t.run.queries.length} of ${data.queries.length} searches after removing duplicates and product-name searches`);
   await t.done("plan", `${t.run.queries.length} searches across ${angles}`);
@@ -328,8 +356,9 @@ function cleanThread(md: string) {
     .replace(/\n{3,}/g, "\n\n");
 }
 
-// Sites Olostep can open in full on this account. Reddit needs approval, so it stays as search snippets.
-const READABLE: Platform[] = ["hn", "stackoverflow", "indiehackers", "producthunt"];
+// Sites Olostep can open in full on this account. Reddit needs approval, and Quora and review sites
+// sit behind sign-in walls, so those stay as search snippets.
+const READABLE: Platform[] = ["hn", "stackoverflow", "github", "indiehackers", "producthunt"];
 
 async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evidence, "id">) => void, save: () => Promise<void>) {
   const d = depthOf(t);
@@ -362,10 +391,26 @@ async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evi
           }),
         );
         await t.log(`X "${q.query}": ${posts.length} posts`);
+      } else if (q.platform === "github") {
+        // Web search mostly returns GitHub code pages, so read GitHub's own issue search instead.
+        const p = await olostep.scrape(githubIssueSearch(q.query), { waitMs: 1500 });
+        t.credits(p.credits, "scrapes");
+        let issues = parseGitHubIssues(p.markdown);
+        if (!issues.length) {
+          // Fall back to Olostep Search and keep only issue and discussion pages.
+          const r = await olostep.search(q.query, { includeDomains: DOMAINS.github, limit: d.perSearch * 2 });
+          t.credits(r.credits, "searches");
+          issues = r.links.filter((l) => GITHUB_THREAD.test(l.url));
+        }
+        issues.slice(0, d.perSearch).forEach((l) =>
+          add({ platform: "github", url: l.url, title: l.title, text: `${l.title}\n${l.description}`.slice(0, 5000), query: q.query }),
+        );
+        await t.log(`GitHub issues "${q.query}": ${Math.min(issues.length, d.perSearch)} issues`);
       } else {
         const r = await olostep.search(q.query, { includeDomains: DOMAINS[q.platform], limit: d.perSearch });
         t.credits(r.credits, "searches");
-        r.links.forEach((l) =>
+        const links = r.links;
+        links.forEach((l) =>
           add({
             platform: q.platform,
             url: l.url,
@@ -374,7 +419,7 @@ async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evi
             query: q.query,
           }),
         );
-        await t.log(`${PLATFORM_LABEL[q.platform]} "${q.query}": ${r.links.length} results`);
+        await t.log(`${PLATFORM_LABEL[q.platform]} "${q.query}": ${links.length} results`);
       }
     } catch (e) {
       await t.log(`${PLATFORM_LABEL[q.platform]} "${q.query}" failed: ${(e as Error).message}`);
@@ -402,6 +447,8 @@ async function discover(t: Tracker) {
   };
 
   await runQueries(t, t.run.queries!, add, save);
+  await readLinks(t, add);
+  await save();
 
   // Deep runs: a second round written from the exact words people used in round one.
   if (d.followUp && found.length) {
@@ -418,7 +465,8 @@ async function discover(t: Tracker) {
         system: "You refine searches using the phrases real buyers used. " + QUERY_RULES,
         user:
           `Product (never search for it): ${b.name}. Buyer: ${t.run.input.buyer}\nFeature: ${b.featureSummary}\n\n` +
-          `Searches already run:\n${t.run.queries!.map((q) => `- ${q.platform}: ${q.query}`).join("\n")}\n\n` +
+          `Sources to use: ${sourcesOf(t.run).join(", ")}\n` +
+      `Searches already run:\n${t.run.queries!.map((q) => `- ${q.platform}: ${q.query}`).join("\n")}\n\n` +
           `What people wrote:\n${sample}\n\n` +
           `Write ${d.followUp + 3} new searches that reuse the strongest phrases people used about the problem. Do not repeat a search already run.`,
       });
@@ -470,6 +518,42 @@ async function discover(t: Tracker) {
   await t.done("discover", `${found.length} conversations: ${summary}`);
 }
 
+// The user's own sources: see links.ts for what each kind of link costs.
+async function readLinks(t: Tracker, add: (e: Omit<Evidence, "id">) => void) {
+  const links = (t.run.input.links ?? []).map(classifyLink).filter((l): l is CustomLink => !!l);
+  if (!links.length) return;
+  const d = depthOf(t);
+  // Sites are searched with the first planned search about the pain, minus X's search operators.
+  const base = t.run.queries!.find((q) => q.platform !== "x" && q.angle === "pain") ?? t.run.queries!.find((q) => q.platform !== "x");
+  const phrase = (base?.query ?? t.run.brief!.problemsSolved[0] ?? t.run.input.feature).replace(/"|lang:\w+|-filter:\w+|\bOR\b/g, " ").replace(/\s+/g, " ").trim();
+  await t.log(`Reading ${links.length} of your own ${links.length === 1 ? "source" : "sources"}`);
+  await pool(links, 3, async (l) => {
+    try {
+      if (l.kind === "repo") {
+        const p = await olostep.scrape(githubIssueSearch(`repo:${l.repo} sort:comments-desc`), { waitMs: 1500 });
+        t.credits(p.credits, "scrapes");
+        const issues = parseGitHubIssues(p.markdown).slice(0, d.perSearch);
+        issues.forEach((i) => add({ platform: "github", url: i.url, title: i.title, text: `${i.title}\n${i.description}`, query: `repo:${l.repo}` }));
+        await t.log(`Your source ${l.repo}: ${issues.length} issues`);
+      } else if (l.kind === "site") {
+        const r = await olostep.search(phrase, { includeDomains: [l.host], limit: d.perSearch });
+        t.credits(r.credits, "searches");
+        r.links.forEach((x) => add({ platform: "web", url: x.url, title: x.title, text: `${x.title}\n${x.description}`.slice(0, 5000), query: phrase }));
+        await t.log(`Your source ${l.host}: ${r.links.length} results`);
+      } else {
+        const p = await olostep.scrape(l.url, { maxChars: 40_000 });
+        t.credits(p.credits, "scrapes");
+        const title = (/^#\s+(.+)$/m.exec(p.markdown)?.[1] ?? l.host).replace(/[*_`]/g, "").trim();
+        const text = cleanThread(p.markdown).slice(0, 9000);
+        add({ platform: "web", url: l.url, title, text: `${title}\n${text}`, query: "your link" });
+        await t.log(`Your source ${l.host}: read ${text.length.toLocaleString()} characters`);
+      }
+    } catch (e) {
+      await t.log(`Couldn't read your source ${l.url}: ${(e as Error).message}`);
+    }
+  });
+}
+
 // ---------- step 4: judge ----------
 
 const JudgeSchema = z.object({
@@ -497,6 +581,7 @@ async function judge(t: Tracker) {
       "Use only the conversations given. A quote must be copied exactly from the conversation text, " +
       "15 to 300 characters, the words of the person with the problem. " +
       "Ignore promotion, vendor posts, news, and posts that only mention the topic. " +
+      "On review sites, quote only what a reviewer wrote, never the site's own summaries. On GitHub, quote the person reporting the problem, not maintainers' replies. " +
       "Be strict: a weak or off-topic match is worse than none.",
     user:
       `Product: ${b.name}. Feature: ${b.featureSummary}\nBuyer: ${t.run.input.buyer}\n` +
@@ -664,138 +749,75 @@ async function verifyClaims(t: Tracker, stories: (Story & { keyClaim: string })[
 
 // ---------- step 7: posts ----------
 
-const PostsSchema = z.object({
-  posts: z.array(
-    z.object({
-      storyId: z.string(),
-      x: z.string(),
-      linkedin: z.string(),
-      cardHeadline: z.string(),
-      cardQuote: z.string(),
-      cardQuoteEvidenceId: z.string(),
-      factIdsUsed: z.array(z.string()),
-      where: z.array(z.object({ place: z.string(), reason: z.string() })),
-    }),
-  ),
-});
+// ---------- step 7: posts ----------
 
-function utm(url: string, source: string, campaign: string) {
-  try {
-    const u = new URL(url);
-    u.searchParams.set("utm_source", source);
-    u.searchParams.set("utm_medium", "social");
-    u.searchParams.set("utm_campaign", campaign);
-    return u.toString();
-  } catch {
-    return url;
-  }
-}
-
-async function writePosts(t: Tracker, stories: (Story & { keyClaim: string })[]) {
-  await t.start("posts", `${writer()} is writing posts; code rejects unsourced claims`);
-  const b = t.run.brief!;
-  const usable = stories.filter((s) => s.checks[0]?.verdict !== "contradicted");
+// Write the number of posts asked for. Each takes one problem and one angle on it.
+async function writePosts(t: Tracker) {
+  await t.start("posts", "Writing your posts");
+  const usable = usableStories(t.run);
   if (!usable.length) {
     t.run.abstainReason = "Every story's key claim was contradicted on the live web, so no posts were written.";
     await t.done("posts", "No posts: claims didn't hold up");
-    return;
+    return null;
   }
-  const ev = new Map(t.run.evidence!.map((e) => [e.id, e]));
-  const { data, usage } = await structured({
-    effort: "medium",
-    schema: PostsSchema,
-    system:
-      "You write founder posts that open with a real problem people described, then show how the feature solves it. " +
-      "Write as the founder, first person, plain and specific, no hype words, no emoji walls, at most 2 hashtags. " +
-      "Only state product facts from the list, and list the ids you used. " +
-      "Never claim a quote is from a customer. Paraphrase or quote the problem, but give every post a different opening line: no stock openers like \"I keep seeing\", and never start two posts the same way. " +
-      "X post: at most 250 characters, no link (a link is added after it). LinkedIn post: 80 to 180 words, short paragraphs. " +
-      "cardQuote must be copied exactly from one of the story's verified quotes.",
-    user:
-      `Product: ${b.name}: ${b.oneLiner}\n\nProduct facts:\n` +
-      b.facts.map((f) => `${f.id}: ${f.claim}`).join("\n") +
-      "\n\nStories:\n" +
-      usable
-        .map((s) => {
-          const c = t.run.clusters!.find((c) => c.id === s.clusterId)!;
-          const quotes = c.quotes
-            .filter((q) => q.verified)
-            .map((q) => `${q.evidenceId} (${PLATFORM_LABEL[ev.get(q.evidenceId)!.platform]}): "${q.quote}"`)
-            .join("\n");
-          return `<story id="${s.id}" title="${s.title}">\nWho: ${s.persona}\nSituation: ${s.situation}\nTried: ${s.tried}\nBroke: ${s.broke}\nResolution: ${s.resolution}\nVerified quotes:\n${quotes}\n</story>`;
-        })
-        .join("\n\n") +
-      "\n\nWrite one post set per story. In `where`, suggest 2 or 3 specific places to share it " +
-      "(a subreddit, Hacker News, X, LinkedIn, Indie Hackers) based on where these people talked, with one-line reasons.",
+  const count = Math.min(POST_COUNT.max, Math.max(POST_COUNT.min, t.run.input.postCount ?? usable.length));
+  const tones = t.run.input.tones ?? DEFAULT_TONES;
+  const openings: string[] = [];
+  const drafts = (
+    await pool(planSlots(usable, count, 1), 4, async (slot) => {
+      try {
+        const d = await writePost(t.run, { slot, tones, avoidOpenings: [...openings] });
+        t.tokens(d.usage);
+        openings.push(opening(d.post.x));
+        return d;
+      } catch (e) {
+        await t.log(`Couldn't write ${slot.id}: ${(e as Error).message}`);
+        return null;
+      }
+    })
+  ).filter((d): d is NonNullable<typeof d> => !!d);
+  await t.done("posts", `${drafts.length} drafts written`);
+  return { drafts, usable, tones, count, openings };
+}
+
+// ---------- step 8: quality check ----------
+
+// Every draft gets a strict second read. A draft that falls short is written again with the notes,
+// up to 3 attempts; one that is still off-topic or ungrounded is dropped, and its place is filled
+// once with a new problem and angle. Users only ever see the posts that came through.
+async function checkPosts(t: Tracker, w: NonNullable<Awaited<ReturnType<typeof writePosts>>>) {
+  await t.start("review", "Polishing your posts");
+  const job = (slot: Slot) => ({ slot, tones: w.tones, avoidOpenings: w.openings.filter((o) => o !== undefined) });
+  const run = async (slot: Slot, draft?: Draft) => {
+    try {
+      const c = await checkPost(t.run, job(slot), draft);
+      t.tokens(c.usage);
+      await t.log(`Quality check on ${slot.id} (${slot.angle}): ${c.passed ? "passed" : c.held ? "dropped" : "kept the best version"} after ${c.attempts} ${c.attempts === 1 ? "attempt" : "attempts"}, score ${c.score}`);
+      return c.held ? null : c.post;
+    } catch (e) {
+      // If the check itself fails, a draft with no known problems still goes out.
+      await t.log(`Quality check on ${slot.id} didn't finish: ${(e as Error).message}`);
+      return draft && !draft.problems.length ? draft.post : null;
+    }
+  };
+  const kept = (await pool(w.drafts, 4, (d) => run(d.slot, d))).filter((p): p is Post => !!p);
+  const missing = w.count - kept.length;
+  if (missing > 0) {
+    await t.log(`Writing ${missing} more ${missing === 1 ? "post" : "posts"} to replace the ones that were dropped`);
+    const extra = planSlots(w.usable, missing, w.count + 1, [...kept, ...w.drafts.map((d) => d.post)]);
+    kept.push(...(await pool(extra, 4, (slot) => run(slot))).filter((p): p is Post => !!p));
+  }
+  // Number the delivered posts P1, P2 and so on, in order.
+  kept.forEach((p, i) => {
+    p.id = `P${i + 1}`;
+    p.link = utm(t.run.input.productUrl, "orbio", p.id.toLowerCase());
+    // With different counts per network, the first posts go to both and the rest only to the network that asked for more.
+    const counts = t.run.input.postCounts;
+    const nets = counts ? NETS.filter((n) => i < counts[n]) : NETS;
+    if (nets.length === 1) p.nets = nets;
   });
-  t.tokens(usage);
-
-  const factIds = new Set(b.facts.map((f) => f.id));
-  const posts: Post[] = [];
-  for (const p of data.posts.filter((p) => usable.some((s) => s.id === p.storyId))) {
-    const problems: string[] = [];
-    const unknown = p.factIdsUsed.filter((id) => !factIds.has(id));
-    if (unknown.length) problems.push(`uses facts that don't exist (${unknown.join(", ")})`);
-
-    // Too long for X is a fixable problem: shorten it instead of holding the post back.
-    let x = p.x.trim();
-    if (xLength(x) > X_LIMIT) {
-      const before = xLength(x);
-      x = await shortenX(t, x);
-      await t.log(`Shortened the ${p.storyId} X post from ${before} to ${xLength(x)} characters`);
-    }
-
-    // A card quote that isn't in its source is swapped for one of the story's verified quotes.
-    let e = ev.get(p.cardQuoteEvidenceId);
-    let cardQuote = p.cardQuote;
-    if (!e || !quoteIsInSource(cardQuote, e.text)) {
-      const story = usable.find((s) => s.id === p.storyId)!;
-      const q = t.run.clusters!.find((c) => c.id === story.clusterId)?.quotes.find((q) => q.verified);
-      e = q ? ev.get(q.evidenceId) : undefined;
-      cardQuote = q?.quote ?? "";
-    }
-    posts.push({
-      storyId: p.storyId,
-      x,
-      linkedin: p.linkedin,
-      cardHeadline: p.cardHeadline,
-      cardQuote,
-      cardQuoteSource: e ? (e.author ? `${e.author} on ${PLATFORM_LABEL[e.platform]}` : `Posted on ${PLATFORM_LABEL[e.platform]}`) : "",
-      where: p.where,
-      link: utm(t.run.input.productUrl, "orbio", p.storyId.toLowerCase()),
-      ...(problems.length ? { rejected: problems.join("; ") } : {}),
-    });
-  }
-  t.run.posts = posts;
-  const ok = posts.filter((p) => !p.rejected).length;
-  await t.done("posts", `${ok} post sets ready${posts.length - ok ? `, ${posts.length - ok} flagged` : ""}`);
-}
-
-// Cut at the last full sentence that fits, or at a word, as a last resort.
-export function trimToFit(text: string) {
-  const budget = X_LIMIT - 25;
-  if (xLength(text) <= X_LIMIT) return text;
-  const chars = [...text].slice(0, budget).join("");
-  const end = Math.max(chars.lastIndexOf(". "), chars.lastIndexOf("! "), chars.lastIndexOf("? "));
-  if (end > budget * 0.5) return chars.slice(0, end + 1).trim();
-  return chars.slice(0, chars.lastIndexOf(" ")).trim().replace(/[,;:]$/, "") + "…";
-}
-
-const ShortSchema = z.object({ x: z.string() });
-
-async function shortenX(t: Tracker, text: string) {
-  try {
-    const { data, usage } = await structured({
-      effort: "low",
-      schema: ShortSchema,
-      system: "You shorten an X post without changing its meaning or adding anything. Keep the founder's voice and the facts. No link.",
-      user: `Shorten this to at most 230 characters:\n\n${text}`,
-    });
-    t.tokens(usage);
-    return trimToFit(data.x.trim());
-  } catch {
-    return trimToFit(text);
-  }
+  t.run.posts = kept;
+  await t.done("review", `${kept.length} ${kept.length === 1 ? "post" : "posts"} ready`);
 }
 
 // ---------- the whole run ----------
@@ -813,7 +835,7 @@ export async function runPipeline(run: Run) {
     current = "judge";
     const enough = await judge(t);
     if (!enough) {
-      for (const s of ["stories", "verify", "posts"] as StepId[]) t.skip(s, "Skipped: not enough evidence");
+      for (const s of ["stories", "verify", "posts", "review"] as StepId[]) t.skip(s, "Skipped: not enough evidence");
       run.status = "abstained";
       await t.save();
       return;
@@ -823,9 +845,24 @@ export async function runPipeline(run: Run) {
     current = "verify";
     await verifyClaims(t, stories);
     current = "posts";
-    await writePosts(t, stories);
+    const written = await writePosts(t);
+    current = "review";
+    if (written?.drafts.length) await checkPosts(t, written);
+    else t.skip("review", "Skipped: no posts to check");
     run.status = run.posts?.some((p) => !p.rejected) ? "done" : "abstained";
+    if (run.status === "abstained" && !run.abstainReason) {
+      run.abstainReason = "Orbio couldn't write posts that met its quality bar from this research. Try a Standard or Deep run, or a more specific feature.";
+    }
     await t.save();
+    // The owner's auto-schedule agent, if it's on, puts the new posts in the planner.
+    if (run.status === "done") {
+      try {
+        const auto = await autoScheduleFinished(run);
+        if (auto?.scheduled.length) await t.log(`Auto-schedule agent: ${auto.scheduled.length} posts added to the planner`);
+      } catch (e) {
+        await t.log(`Auto-schedule agent skipped: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     run.steps[current] = { ...run.steps[current], status: "failed", detail: msg, endedAt: Date.now() };

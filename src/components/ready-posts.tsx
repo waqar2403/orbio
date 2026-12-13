@@ -8,11 +8,14 @@ import type { PostGroup } from "@/lib/posts";
 import type { Net } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { NetToggle, PostGrid } from "./post-preview";
+import { PlatformStack } from "./platform-icon";
+import { ProductLogo } from "./product-logo";
 
 export function ReadyPosts({ groups }: { groups: PostGroup[] }) {
   const [selected, setSelected] = useState<string>();
   const [net, setNet] = useState<Net>("x");
   const current = groups.find((g) => g.id === selected) ?? groups[0];
+  const items = current.items.filter((i) => i.nets.includes(net));
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4">
       <ResearchSelector groups={groups} value={current.id} onChange={setSelected} />
@@ -22,7 +25,11 @@ export function ReadyPosts({ groups }: { groups: PostGroup[] }) {
           Open research <ArrowUpRight className="size-3.5" />
         </Link>
       </div>
-      <PostGrid items={current.items} net={net} />
+      {items.length ? (
+        <PostGrid items={items} net={net} />
+      ) : (
+        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">This research has no {net === "x" ? "X" : "LinkedIn"} posts.</p>
+      )}
     </div>
   );
 }
@@ -35,10 +42,19 @@ type SelectorProps = {
 };
 
 export function ResearchSelector({ groups, value, onChange, includeAll }: SelectorProps) {
-  const choices = groups.map(({ id, product, feature, createdAt, items }) => ({ id, product, feature, createdAt, count: items.length }));
+  const choices = groups.map(({ id, product, domain, feature, createdAt, conversations, platforms, items }) => ({
+    id,
+    product,
+    domain,
+    feature,
+    createdAt,
+    conversations,
+    platforms,
+    count: items.length,
+  }));
   if (includeAll && groups.length > 1) {
     const count = choices.reduce((sum, group) => sum + group.count, 0);
-    choices.unshift({ id: "all", product: "All research", feature: "Show every run", createdAt: 0, count });
+    choices.unshift({ id: "all", product: "All research", domain: "", feature: "Every post from every run", createdAt: 0, conversations: 0, platforms: [], count });
   }
   const selector = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -58,25 +74,50 @@ export function ResearchSelector({ groups, value, onChange, includeAll }: Select
   }, [value]);
 
   return (
-    <div ref={selector} role="group" aria-label="Choose research" className="relative flex gap-2 overflow-x-auto pb-1">
-      {choices.map((group) => (
-        <button
-          key={group.id}
-          type="button"
-          aria-pressed={value === group.id}
-          onClick={() => onChange(group.id)}
-          title={group.feature}
-          className={cn(
-            "min-w-44 max-w-60 sm:max-w-72 shrink-0 cursor-pointer rounded-xl border px-4 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
-            value === group.id ? "border-brand/45 bg-brand-soft text-brand-ink" : "bg-card hover:bg-muted/50",
-          )}
-        >
-          <span className="block truncate text-sm font-semibold">{group.product}</span>
-          <span className={cn("mt-0.5 block text-xs tabular-nums", value === group.id ? "text-brand-ink/80" : "text-muted-foreground")}>
-            {group.id === "all" ? plural(groups.length, "run") : <span suppressHydrationWarning>{formatDate(group.createdAt)}</span>} · {plural(group.count, "post")}
-          </span>
-        </button>
-      ))}
+    <div ref={selector} role="group" aria-label="Choose research" className="relative flex snap-x gap-3 overflow-x-auto pb-1">
+      {choices.map((group) => {
+        const on = value === group.id;
+        return (
+          <button
+            key={group.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(group.id)}
+            title={group.feature}
+            className={cn(
+              "grid w-64 shrink-0 cursor-pointer snap-start grid-rows-[auto_1fr_auto] gap-3 rounded-xl border p-4 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand sm:w-72",
+              on ? "border-brand bg-brand-soft/60 shadow-[0_0_0_3px_rgba(37,99,235,0.12)]" : "bg-card hover:border-foreground/20",
+            )}
+          >
+            <span className="flex items-center gap-3">
+              {group.id === "all" ? (
+                <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg border bg-white font-data text-sm font-black text-brand">
+                  {groups.length}
+                </span>
+              ) : (
+                <ProductLogo domain={group.domain} name={group.product} />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{group.product}</span>
+                <span className="block text-xs text-muted-foreground tabular-nums" suppressHydrationWarning>
+                  {group.id === "all" ? plural(groups.length, "run") : formatDate(group.createdAt)}
+                </span>
+              </span>
+              <span className="grid shrink-0 justify-items-end leading-none">
+                <span className={cn("font-data text-xl font-black tabular-nums", on ? "text-brand" : "text-foreground")}>{group.count}</span>
+                <span className="mt-1 text-[11px] text-muted-foreground">{group.count === 1 ? "post" : "posts"}</span>
+              </span>
+            </span>
+            <span className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{group.feature}</span>
+            {group.conversations > 0 && (
+              <span className="flex items-center gap-2 border-t pt-3 text-xs text-muted-foreground tabular-nums">
+                <PlatformStack platforms={group.platforms} />
+                {plural(group.conversations, "conversation")}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

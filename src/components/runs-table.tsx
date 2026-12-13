@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { Search, Trash2 } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { DeleteDialog } from "./run/run-detail";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,8 +17,9 @@ import type { RunRow } from "@/lib/rows";
 
 const FILTERS = ["all", "done", "running", "abstained", "failed"] as const;
 
-export function RunsTable({ rows, compact }: { rows: RunRow[]; compact?: boolean }) {
+export function RunsTable({ rows, compact, demo }: { rows: RunRow[]; compact?: boolean; demo?: boolean }) {
   const router = useRouter();
+  const [removing, setRemoving] = useState<RunRow | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [q, setQ] = useState("");
   const shown = rows.filter(
@@ -66,10 +69,13 @@ export function RunsTable({ rows, compact }: { rows: RunRow[]; compact?: boolean
               <TableHead className="w-[45%] pl-4">Product</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="hidden text-right md:table-cell">Conversations</TableHead>
-              <TableHead className="text-right">Stories</TableHead>
-              <TableHead className="hidden text-right sm:table-cell">Posts</TableHead>
-              {!compact && <TableHead className="hidden text-right lg:table-cell">Credits</TableHead>}
-              <TableHead className="hidden pr-4 text-right md:table-cell">Started</TableHead>
+              <TableHead className="text-right">Posts</TableHead>
+              <TableHead className="hidden text-right md:table-cell">Started</TableHead>
+              {!compact && (
+                <TableHead className="w-12 pr-3">
+                  <span className="sr-only">Delete</span>
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -88,17 +94,34 @@ export function RunsTable({ rows, compact }: { rows: RunRow[]; compact?: boolean
                   <StatusBadge status={r.status} />
                 </TableCell>
                 <TableCell className="hidden text-right font-mono tabular-nums md:table-cell">{r.conversations}</TableCell>
-                <TableCell className="text-right font-mono tabular-nums">{r.stories}</TableCell>
-                <TableCell className="hidden text-right font-mono tabular-nums sm:table-cell">{r.posts}</TableCell>
-                {!compact && <TableCell className="hidden text-right font-mono tabular-nums lg:table-cell">{r.credits}</TableCell>}
-                <TableCell className="hidden pr-4 text-right text-sm whitespace-nowrap text-muted-foreground md:table-cell" suppressHydrationWarning>
+                <TableCell className="text-right font-mono tabular-nums">{r.posts}</TableCell>
+                <TableCell className="hidden text-right text-sm whitespace-nowrap text-muted-foreground md:table-cell" suppressHydrationWarning>
                   {formatDate(r.createdAt)}
                 </TableCell>
+                {!compact && (
+                  <TableCell className="pr-3 text-right">
+                    {r.status !== "running" && !(demo && r.sample) && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Delete ${r.name}`}
+                        title="Delete research"
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRemoving(r);
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
+                  </TableCell>
+                )}
               </TableRow>
             ))}
             {!shown.length && (
               <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={compact ? 5 : 6} className="py-10 text-center text-sm text-muted-foreground">
                   No runs match.
                 </TableCell>
               </TableRow>
@@ -106,6 +129,19 @@ export function RunsTable({ rows, compact }: { rows: RunRow[]; compact?: boolean
           </TableBody>
         </Table>
       </div>
+      <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
+        {removing && (
+          <DeleteDialog
+            id={removing.id}
+            name={removing.name}
+            onCancel={() => setRemoving(null)}
+            onDone={() => {
+              setRemoving(null);
+              router.refresh();
+            }}
+          />
+        )}
+      </Dialog>
     </div>
   );
 }

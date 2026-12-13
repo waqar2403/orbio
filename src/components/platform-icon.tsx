@@ -3,7 +3,7 @@ import { BRAND_ICONS, type BrandId } from "@/lib/brand-icons";
 import { PLATFORM_LABEL, type Platform } from "@/lib/types";
 
 // X and Indie Hackers are near-black: draw them in the text colour so they work everywhere.
-const INK = new Set<BrandId>(["x", "indiehackers"]);
+const INK = new Set<BrandId>(["x", "indiehackers", "github"]);
 
 export function BrandIcon({ id, className, title }: { id: BrandId; className?: string; title?: string }) {
   const icon = BRAND_ICONS[id];

@@ -17,7 +17,7 @@ import type { RunRow } from "@/lib/rows";
 
 const FILTERS = ["all", "done", "running", "abstained", "failed"] as const;
 
-export function RunsTable({ rows, compact, demo }: { rows: RunRow[]; compact?: boolean; demo?: boolean }) {
+export function RunsTable({ rows, compact }: { rows: RunRow[]; compact?: boolean }) {
   const router = useRouter();
   const [removing, setRemoving] = useState<RunRow | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
@@ -100,7 +100,7 @@ export function RunsTable({ rows, compact, demo }: { rows: RunRow[]; compact?: b
                 </TableCell>
                 {!compact && (
                   <TableCell className="pr-3 text-right">
-                    {r.status !== "running" && !(demo && r.sample) && (
+                    {(
                       <Button
                         variant="ghost"
                         size="icon-sm"
@@ -134,6 +134,7 @@ export function RunsTable({ rows, compact, demo }: { rows: RunRow[]; compact?: b
           <DeleteDialog
             id={removing.id}
             name={removing.name}
+            running={removing.status === "running"}
             onCancel={() => setRemoving(null)}
             onDone={() => {
               setRemoving(null);

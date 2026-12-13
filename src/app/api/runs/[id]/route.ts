@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { X_LIMIT, xLength } from "@/lib/format";
 import { readRun } from "@/lib/access";
-import { getSession } from "@/lib/auth";
 import { changeRun } from "@/lib/store";
 import { DECKS, findPost, SOUNDS, THEMES } from "@/lib/types";
 
@@ -62,12 +61,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   if (!valid(id) || !(await readRun(id))) return NextResponse.json({ error: "Run not found" }, { status: 404 });
-  const demo = !!(await getSession())?.demo;
-  const result = await changeRun<NextResponse>(id, (run) => {
-    // Visitors on the shared demo account can delete research they ran, but not the sample research.
-    if (demo && run.sample) return failure("Sample research can't be deleted on the demo account. Create an account to manage your own.", 403);
-    if (run.status === "running") return failure("Wait for the research to finish before deleting it.", 409);
-    return { action: "delete", result: NextResponse.json({ ok: true }) };
-  });
+  // Research you can open can be deleted, samples included. Deleting a running run also stops it:
+  // progress writes only update a row that is still running, so the pipeline halts at its next write.
+  const result = await changeRun<NextResponse>(id, () => ({ action: "delete", result: NextResponse.json({ ok: true }) }));
   return result ?? NextResponse.json({ error: "Run not found" }, { status: 404 });
 }

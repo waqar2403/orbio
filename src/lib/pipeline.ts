@@ -868,6 +868,7 @@ export async function runPipeline(run: Run) {
     run.steps[current] = { ...run.steps[current], status: "failed", detail: msg, endedAt: Date.now() };
     run.status = "failed";
     run.error = msg;
-    await t.log(`Stopped: ${msg}`);
+    // If the run was deleted, this write fails too, and the run simply ends.
+    await t.log(`Stopped: ${msg}`).catch(() => {});
   }
 }

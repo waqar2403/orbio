@@ -101,6 +101,6 @@ export async function POST(req: Request) {
   run.model = `${provider()!.name} (${provider()!.model})`;
   if (!session.open) run.owner = session.uid;
   await createRun(run);
-  after(() => runPipeline(run));
+  after(() => runPipeline(run).catch((e) => console.error(`Run ${run.id} ended with an error:`, e)));
   return NextResponse.json({ id });
 }

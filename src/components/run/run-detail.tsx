@@ -101,18 +101,10 @@ export function RunDetail({ id, initial, canDelete = true }: { id: string; initi
   const current = tab ?? (posts.length ? "content" : problems.length ? "intent" : "details");
   const name = run.brief?.name ?? hostname(run.input.productUrl);
   const canWriteMore = !running && !!run.brief && (run.stories ?? []).some((s) => s.checks[0]?.verdict !== "contradicted");
-  // Always show Delete, greyed out with the reason when it can't be used, so people know where it is.
-  const deleteBlocked = !canDelete
-    ? "Sample research can't be deleted on the demo account."
-    : run.status === "running"
-      ? "You can delete this research once it finishes."
-      : "";
-  const deleteButton = (
-    <span title={deleteBlocked || undefined} className="inline-flex">
-      <Button variant="outline" size="sm" disabled={!!deleteBlocked} onClick={() => setConfirmDelete(true)} className="text-destructive hover:text-destructive">
-        <Trash2 /> Delete
-      </Button>
-    </span>
+  const deleteButton = canDelete && (
+    <Button variant="outline" size="sm" onClick={() => setConfirmDelete(true)} className="text-destructive hover:text-destructive">
+      <Trash2 /> Delete
+    </Button>
   );
   const rerunHref = `/research/new?${new URLSearchParams({
     productUrl: run.input.productUrl,
@@ -301,7 +293,7 @@ export function RunDetail({ id, initial, canDelete = true }: { id: string; initi
       )}
 
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <DeleteDialog id={run.id} name={name} onDone={() => router.push("/runs")} onCancel={() => setConfirmDelete(false)} />
+        <DeleteDialog id={run.id} name={name} running={run.status === "running"} onDone={() => router.push("/runs")} onCancel={() => setConfirmDelete(false)} />
       </Dialog>
       <Dialog open={more} onOpenChange={setMore}>
         {more && (
@@ -760,7 +752,7 @@ function Details({ run }: { run: Run }) {
   );
 }
 
-export function DeleteDialog({ id, name, onDone, onCancel }: { id: string; name: string; onDone: () => void; onCancel: () => void }) {
+export function DeleteDialog({ id, name, running = false, onDone, onCancel }: { id: string; name: string; running?: boolean; onDone: () => void; onCancel: () => void }) {
   const [busy, setBusy] = useState(false);
   async function remove() {
     setBusy(true);
@@ -777,7 +769,9 @@ export function DeleteDialog({ id, name, onDone, onCancel }: { id: string; name:
     <DialogContent>
       <DialogHeader>
         <DialogTitle>Delete this research?</DialogTitle>
-        <DialogDescription>This permanently deletes the research, its posts and its planner entries for {name}. This can&apos;t be undone.</DialogDescription>
+        <DialogDescription>
+          {running ? "It's still running: this stops it, then " : "This "}permanently deletes the research, its posts and its planner entries for {name}. This can&apos;t be undone.
+        </DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <Button variant="outline" onClick={onCancel} disabled={busy}>

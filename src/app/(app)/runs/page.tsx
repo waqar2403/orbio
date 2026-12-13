@@ -3,15 +3,14 @@ import { connection } from "next/server";
 import { NewResearchButton } from "@/components/app-sidebar";
 import { PageBody, PageHeader, PageTitle } from "@/components/page-header";
 import { RunsTable } from "@/components/runs-table";
-import { getSession } from "@/lib/auth";
 import { toRow } from "@/lib/rows";
 import { Skeleton } from "@/components/ui/skeleton";
 import { visibleRuns } from "@/lib/access";
 
 async function List() {
   await connection();
-  const [runs, session] = await Promise.all([visibleRuns(), getSession()]);
-  return <RunsTable rows={runs.map(toRow)} demo={!!session?.demo} />;
+  const runs = await visibleRuns();
+  return <RunsTable rows={runs.map(toRow)} />;
 }
 
 export default function RunsPage() {

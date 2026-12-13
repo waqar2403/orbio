@@ -13,8 +13,9 @@ const LOGO: Record<string, BrandId | undefined> = { DEEPSEEK_API_KEY: "deepseek"
 
 const SERVICES = [
   { env: "OLOSTEP_API_KEY", name: "Olostep", role: "Reads product pages, searches X, Reddit, Hacker News and more, and checks claims with Answers.", required: true, where: "olostep.com dashboard, API keys" },
-  { env: "DEEPSEEK_API_KEY", name: "DeepSeek", role: "Plans searches, groups problems, writes and checks the posts. Used when no Claude key is set.", required: false, where: "platform.deepseek.com, API keys" },
-  { env: "ANTHROPIC_API_KEY", name: "Claude", role: "Same job as DeepSeek. Takes over when its key is set.", required: false, where: "platform.claude.com, API keys" },
+  { env: "QWEN_API_KEY", name: "Qwen", role: "Plans searches, groups problems, writes and checks the posts. Runs through ModelScope.", required: false, where: "modelscope.ai, access tokens" },
+  { env: "DEEPSEEK_API_KEY", name: "DeepSeek", role: "Same job as Qwen. Takes over a step when Qwen fails, or does all of it when there's no Qwen key.", required: false, where: "platform.deepseek.com, API keys" },
+  { env: "ANTHROPIC_API_KEY", name: "Claude", role: "Same job as Qwen. Takes over when its key is set.", required: false, where: "platform.claude.com, API keys" },
 ].filter((s) => s.env !== "ANTHROPIC_API_KEY" || process.env.ANTHROPIC_API_KEY);
 
 async function Connections() {

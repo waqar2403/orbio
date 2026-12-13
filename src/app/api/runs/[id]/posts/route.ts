@@ -16,7 +16,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const body = await req.json().catch(() => ({}));
   const count = Number(body.count);
   if (!Number.isInteger(count) || count < 1 || count > MORE_POSTS_MAX) return NextResponse.json({ error: `Choose 1 to ${MORE_POSTS_MAX} posts.` }, { status: 400 });
-  if (!provider()) return NextResponse.json({ error: "Add DEEPSEEK_API_KEY or ANTHROPIC_API_KEY to .env.local" }, { status: 500 });
+  if (!provider()) return NextResponse.json({ error: "Add QWEN_API_KEY, DEEPSEEK_API_KEY or ANTHROPIC_API_KEY to .env.local" }, { status: 500 });
   const run = /^[a-z0-9-]+$/.test(id) ? await readRun(id) : null;
   if (!run) return NextResponse.json({ error: "Run not found" }, { status: 404 });
   if (run.status === "running") return NextResponse.json({ error: "Wait for the run to finish" }, { status: 409 });

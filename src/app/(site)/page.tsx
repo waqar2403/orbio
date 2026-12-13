@@ -367,7 +367,7 @@ export default function Home() {
             <a href="#faq" className="hover:text-foreground">FAQ</a>
           </div>
           <p className="text-xs text-muted-foreground md:col-span-2">
-            Web research by Olostep. Writing by DeepSeek or Claude. Scheduling in the Postiz demo. Built for the Agents at Work hackathon.
+            Web research by Olostep. Writing by Qwen, with DeepSeek as backup. Scheduling in the Postiz demo. Built for the Agents at Work hackathon.
           </p>
         </div>
       </footer>

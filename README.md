@@ -46,7 +46,7 @@ Writing more posts from a finished run uses no Olostep credits.
 
 ## Run it locally
 
-Needs Node.js 20.19+, an Olostep key and a DeepSeek or Anthropic key. ffmpeg is needed for the slideshow.
+Needs Node.js 20.19+, an Olostep key and a Qwen (ModelScope), DeepSeek or Anthropic key. ffmpeg is needed for the slideshow.
 
 ```bash
 npm install
@@ -57,7 +57,7 @@ npm run dev
 | Variable | What it does |
 | --- | --- |
 | `OLOSTEP_API_KEY` | Web research and claim checks. Required. |
-| `DEEPSEEK_API_KEY` or `ANTHROPIC_API_KEY` | The writing model. Claude is used when its key is set. |
+| `QWEN_API_KEY`, `DEEPSEEK_API_KEY` or `ANTHROPIC_API_KEY` | The writing model. Claude is used when its key is set, otherwise Qwen through ModelScope, with DeepSeek taking over any step Qwen fails. `QWEN_MODEL` and `QWEN_BASE_URL` change the model and address. |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY` | Run storage and email login. Run `supabase/runs-data-api.sql` once. Without them, runs are JSON files in `data/` and there is no login. |
 | `TRIAL_RUNS_PER_DEVICE` | Free research runs per device while Orbio provides the keys (default 2). |
 | `DAILY_RUN_LIMIT` | Research runs the whole site can start per day (default 30). |
@@ -65,7 +65,7 @@ npm run dev
 
 ## Accounts
 
-With Supabase set, people sign up with email and password. Each account sees and can delete only its own research. For a limited time Orbio provides DeepSeek and Olostep, so new accounts need no keys. Each device gets 2 free research runs, counted by a cookie, and the whole site has a daily cap. Deleting a run doesn't give the run back. The demo account works like any account. Deleting a run that is still in progress stops it.
+With Supabase set, people sign up with email and password. Each account sees and can delete only its own research. For a limited time Orbio provides Qwen and Olostep, so new accounts need no keys. Each device gets 2 free research runs, counted by a cookie, and the whole site has a daily cap. Deleting a run doesn't give the run back. The demo account works like any account. Deleting a run that is still in progress stops it.
 
 ## Deploy
 
@@ -81,4 +81,4 @@ With Supabase set, people sign up with email and password. Each account sees and
 
 ## Stack
 
-Next.js 16, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, DeepSeek or Claude, `next/og`, pdf-lib, ffmpeg, Supabase. Platform logos from Simple Icons (CC0).
+Next.js 16, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Qwen, DeepSeek or Claude, `next/og`, pdf-lib, ffmpeg, Supabase. Platform logos from Simple Icons (CC0).

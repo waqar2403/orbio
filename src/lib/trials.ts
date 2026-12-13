@@ -6,7 +6,7 @@ import type { NextResponse } from "next/server";
 import { secureCookies } from "./auth";
 import type { Session } from "./session";
 
-// Orbio runs research on its own DeepSeek and Olostep keys for now. Each device gets a few free
+// Orbio runs research on its own Qwen and Olostep keys for now. Each device gets a few free
 // research runs, marked by a long-lived cookie, and the whole site has a daily cap, so clearing
 // cookies can't spend more than that. The counts live in a small file next to the media, so a
 // deleted run still counts. One server process writes it, one change at a time.

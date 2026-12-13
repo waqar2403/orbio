@@ -68,7 +68,8 @@ export function setSession(res: NextResponse, user: User) {
   res.cookies.set(SESSION_COOKIE, signSession({ uid: user.uid, email: user.email, demo: user.email === DEMO_EMAIL }), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    // COOKIE_SECURE=false lets a server reached over plain http (no domain or certificate yet) keep people signed in.
+    secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE !== "false" : process.env.NODE_ENV === "production",
     path: "/",
     maxAge: SESSION_DAYS * 86_400,
   });

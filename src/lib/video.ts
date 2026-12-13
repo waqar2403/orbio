@@ -37,8 +37,8 @@ const key = (id: string, story: string, o: VideoOptions = DEFAULT_VIDEO) => {
 export const videoPath = (id: string, story: string, o?: VideoOptions) => path.join(DIR, `${key(id, story, o)}.mp4`);
 
 // Hosts like Vercel and Render have no ffmpeg and no lasting disk, so the slideshow only renders locally.
-// Set VIDEO_RENDER=on to force it where ffmpeg and a writable disk exist.
-export const canRenderVideo = () => process.env.VIDEO_RENDER === "on" || !(process.env.VERCEL || process.env.RENDER);
+// Set VIDEO_RENDER=on to force it where ffmpeg and a writable disk exist, or off where ffmpeg is missing.
+export const canRenderVideo = () => process.env.VIDEO_RENDER === "on" || (process.env.VIDEO_RENDER !== "off" && !(process.env.VERCEL || process.env.RENDER));
 
 export function videoStatus(id: string, story: string, o: VideoOptions = DEFAULT_VIDEO) {
   const file = videoPath(id, story, o);

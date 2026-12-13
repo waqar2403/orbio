@@ -63,7 +63,7 @@ npm run dev
 
 ## Accounts
 
-With Supabase set, people sign up with email and password. Each account sees and can delete only its own research. For a limited time Orbio provides DeepSeek and Olostep, so new accounts need no keys. The demo account works like any account, except that its three samples can't be deleted.
+With Supabase set, people sign up with email and password. Each account sees and can delete only its own research. For a limited time Orbio provides DeepSeek and Olostep, so new accounts need no keys. The demo account works like any account. Deleting a run that is still in progress stops it.
 
 ## Deploy
 

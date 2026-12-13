@@ -66,7 +66,8 @@ export function AppSidebar({ runs: all = [], user = null }: { runs?: SidebarRun[
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
-            <SidebarMenu>
+            {/* gap-1 keeps Overview and Planner apart when the sidebar is collapsed to icons. */}
+            <SidebarMenu className="gap-1">
               <SidebarMenuItem className="mb-2">
                 <SidebarMenuButton
                   asChild

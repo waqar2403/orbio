@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlatformIcon, PlatformStack } from "@/components/platform-icon";
+import { RUNS_CHANGED } from "@/components/app-sidebar";
 import { TonePicker, tonesReady } from "@/components/tone-picker";
 import { cn } from "@/lib/utils";
 import { compact, duration, evidenceSource, formatDate, hostname, plural, reach, tidy, traction } from "@/lib/format";
@@ -42,25 +43,47 @@ function useRun(id: string, initial: Run | null) {
   useEffect(() => {
     if (initial && initial.status !== "running") return;
     let stop = false;
+    let finished = false;
+    let busy = false;
     let timer: ReturnType<typeof setTimeout>;
     const tick = async () => {
+      if (stop || finished || busy) return;
+      busy = true;
+      clearTimeout(timer);
       try {
-        const res = await fetch(`/api/runs/${id}`, { cache: "no-store" });
+        // A request that hangs (a dropped connection, a paused background tab) must not stop the updates.
+        const res = await fetch(`/api/runs/${id}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
         if (res.ok) {
           const data: Run = await res.json();
           if (stop) return;
           setRun(data);
-          if (data.status !== "running") return;
+          if (data.status !== "running") {
+            finished = true;
+            window.dispatchEvent(new Event(RUNS_CHANGED));
+          }
         }
-      } catch {}
-      if (!stop) timer = setTimeout(tick, 1500);
+      } catch {
+      } finally {
+        busy = false;
+      }
+      if (!stop && !finished) timer = setTimeout(tick, 1500);
     };
+    // Coming back to the tab, or back online, checks at once instead of waiting.
+    const wake = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
+    window.addEventListener("online", wake);
     tick();
     const clock = setInterval(() => setTick((n) => n + 1), 1000);
     return () => {
       stop = true;
       clearTimeout(timer);
       clearInterval(clock);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
+      window.removeEventListener("online", wake);
     };
   }, [id, initial]);
   // A router refresh carries the newest planner state without losing open story tabs.

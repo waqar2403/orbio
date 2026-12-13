@@ -85,11 +85,11 @@ export function ResearchSelector({ groups, value, onChange, includeAll }: Select
             onClick={() => onChange(group.id)}
             title={group.feature}
             className={cn(
-              "grid w-64 shrink-0 cursor-pointer snap-start grid-rows-[auto_1fr_auto] gap-3 rounded-xl border p-4 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand sm:w-72",
+              "grid w-64 shrink-0 cursor-pointer snap-start grid-cols-1 grid-rows-[auto_1fr_auto] gap-3 rounded-xl border p-4 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand sm:w-72",
               on ? "border-brand bg-brand-soft/60 shadow-[0_0_0_3px_rgba(37,99,235,0.12)]" : "bg-card hover:border-foreground/20",
             )}
           >
-            <span className="flex items-center gap-3">
+            <span className="flex min-w-0 items-center gap-3">
               {group.id === "all" ? (
                 <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg border bg-white font-data text-sm font-black text-brand">
                   {groups.length}
@@ -111,8 +111,8 @@ export function ResearchSelector({ groups, value, onChange, includeAll }: Select
             <span className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{group.feature}</span>
             {group.conversations > 0 && (
               <span className="flex items-center gap-2 border-t pt-3 text-xs text-muted-foreground tabular-nums">
-                <PlatformStack platforms={group.platforms} />
-                {plural(group.conversations, "conversation")}
+                <PlatformStack platforms={group.platforms} max={5} />
+                <span className="whitespace-nowrap">{plural(group.conversations, "conversation")}</span>
               </span>
             )}
           </button>

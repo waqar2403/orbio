@@ -6,6 +6,7 @@ import { newRun, runPipeline } from "@/lib/pipeline";
 import { visibleRuns } from "@/lib/access";
 import { getSession } from "@/lib/auth";
 import { createRun } from "@/lib/store";
+import { hostname } from "@/lib/format";
 import { claimRun, DEVICE_COOKIE, releaseRun, rememberDevice } from "@/lib/trials";
 import { classifyLink } from "@/lib/links";
 import { ALL_SOURCES, MAX_LINKS, POST_COUNT, parseTone, type Depth, type Net, type Platform, type ToneChoice } from "@/lib/types";
@@ -18,7 +19,7 @@ export async function GET() {
     id: r.id,
     createdAt: r.createdAt,
     status: r.status,
-    name: r.brief?.name ?? r.input.productUrl,
+    name: r.brief?.name ?? hostname(r.input.productUrl),
     feature: r.input.feature,
     stories: r.stories?.length ?? 0,
   }));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarDays, ChevronRight, LayoutDashboard, List, LogOut, Plus, Settings } from "lucide-react";
@@ -28,10 +28,41 @@ import { OrbioMark, Wordmark } from "./brand";
 export type SidebarRun = { id: string; name: string; feature: string; status: Run["status"] };
 export type SidebarUser = { email: string; demo: boolean } | null;
 
-export function AppSidebar({ runs: all = [], user = null }: { runs?: SidebarRun[]; user?: SidebarUser }) {
+// Sent when a run on screen finishes, so the sidebar shows it straight away.
+export const RUNS_CHANGED = "orbio:runs-changed";
+
+export function AppSidebar({ runs: initial = [], user = null }: { runs?: SidebarRun[]; user?: SidebarUser }) {
+  const path = usePathname();
+  // The layout draws the sidebar once and keeps it while you move between pages, so the list is
+  // fetched again on every page change, on returning to the tab, and when a run on screen finishes.
+  const [latest, setLatest] = useState<SidebarRun[] | null>(null);
+  useEffect(() => {
+    let gone = false;
+    const load = () => {
+      fetch("/api/runs", { cache: "no-store", signal: AbortSignal.timeout(15_000) })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { runs?: SidebarRun[] } | null) => {
+          if (!gone && d?.runs) setLatest(d.runs);
+        })
+        .catch(() => {});
+    };
+    const wake = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    load();
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
+    window.addEventListener(RUNS_CHANGED, load);
+    return () => {
+      gone = true;
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
+      window.removeEventListener(RUNS_CHANGED, load);
+    };
+  }, [path]);
+  const all = latest ?? initial;
   // Research shows in the folder once it reaches 100%; until then the Overview badge counts it.
   const runs = all.filter((r) => r.status !== "running");
-  const path = usePathname();
   const router = useRouter();
   const active = (href: string) => path === href || path.startsWith(`${href}/`);
   const running = all.filter((r) => r.status === "running").length;

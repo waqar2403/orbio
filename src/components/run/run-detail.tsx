@@ -101,6 +101,19 @@ export function RunDetail({ id, initial, canDelete = true }: { id: string; initi
   const current = tab ?? (posts.length ? "content" : problems.length ? "intent" : "details");
   const name = run.brief?.name ?? hostname(run.input.productUrl);
   const canWriteMore = !running && !!run.brief && (run.stories ?? []).some((s) => s.checks[0]?.verdict !== "contradicted");
+  // Always show Delete, greyed out with the reason when it can't be used, so people know where it is.
+  const deleteBlocked = !canDelete
+    ? "Sample research can't be deleted on the demo account."
+    : run.status === "running"
+      ? "You can delete this research once it finishes."
+      : "";
+  const deleteButton = (
+    <span title={deleteBlocked || undefined} className="inline-flex">
+      <Button variant="outline" size="sm" disabled={!!deleteBlocked} onClick={() => setConfirmDelete(true)} className="text-destructive hover:text-destructive">
+        <Trash2 /> Delete
+      </Button>
+    </span>
+  );
   const rerunHref = `/research/new?${new URLSearchParams({
     productUrl: run.input.productUrl,
     docsUrl: run.input.docsUrl ?? "",
@@ -143,11 +156,7 @@ export function RunDetail({ id, initial, canDelete = true }: { id: string; initi
                   <FileDown /> Export
                 </a>
               </Button>
-              {canDelete && (
-                <Button variant="outline" size="sm" onClick={() => setConfirmDelete(true)} className="text-destructive hover:text-destructive">
-                  <Trash2 /> Delete
-                </Button>
-              )}
+              {deleteButton}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon-sm" aria-label="More actions">
@@ -169,6 +178,7 @@ export function RunDetail({ id, initial, canDelete = true }: { id: string; initi
               </DropdownMenu>
             </div>
           )}
+          {run.status === "running" && <div className="flex items-center gap-2">{deleteButton}</div>}
         </div>
 
         {!running && (

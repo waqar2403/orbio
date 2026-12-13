@@ -65,6 +65,11 @@ async function write(query: string, init: RequestInit) {
   return ((await res.json()) as unknown[]).length;
 }
 
+// Runs are large (a finished run is about 150 KB) and every page lists them. The server keeps the
+// last copy of each run it read, keyed by updated_at, which every write moves forward. Callers get
+// their own copy, so changing one can't change the cache.
+const copies = new Map<string, { at: string; data: Run }>();
+
 const api = {
   async create(run: Run) {
     try {
@@ -83,14 +88,35 @@ const api = {
     const n = await write(`id=eq.${run.id}&status=eq.running`, { method: "PATCH", body: JSON.stringify(fields(run)) });
     if (n !== 1) throw new Error("The research run is no longer active");
   },
+  // Pages read a run by asking only for its updated_at, and download it again only when that moved.
   async load(id: string) {
-    return (await rows<{ data: Run }>(`id=eq.${id}&select=data`))[0]?.data ?? null;
+    const [head] = await rows<{ updated_at: string }>(`id=eq.${id}&select=updated_at`);
+    if (!head) return void copies.delete(id), null;
+    const copy = copies.get(id);
+    if (copy?.at === head.updated_at) return structuredClone(copy.data);
+    const [row] = await rows<{ data: Run; updated_at: string }>(`id=eq.${id}&select=data,updated_at`);
+    if (!row) return null;
+    copies.set(id, { at: row.updated_at, data: row.data });
+    return structuredClone(row.data);
   },
   async exists(id: string) {
     return (await rows(`id=eq.${id}&select=id`)).length > 0;
   },
   async list() {
-    return (await rows<{ data: Run }>("select=data&order=created_at.desc,id.asc")).map((r) => r.data);
+    const heads = await rows<{ id: string; updated_at: string }>("select=id,updated_at&order=created_at.desc,id.asc");
+    const changed = heads.filter((h) => copies.get(h.id)?.at !== h.updated_at).map((h) => h.id);
+    for (let i = 0; i < changed.length; i += 20) {
+      const batch = changed.slice(i, i + 20).join(",");
+      for (const row of await rows<{ id: string; data: Run; updated_at: string }>(`id=in.(${batch})&select=id,data,updated_at`)) {
+        copies.set(row.id, { at: row.updated_at, data: row.data });
+      }
+    }
+    const live = new Set(heads.map((h) => h.id));
+    for (const id of copies.keys()) if (!live.has(id)) copies.delete(id);
+    return heads.flatMap((h) => {
+      const copy = copies.get(h.id);
+      return copy ? [structuredClone(copy.data)] : [];
+    });
   },
   // Read, change, then write only if nobody wrote in between. If someone did, start again.
   async change<T>(id: string, change: (run: Run) => RunChange<T>): Promise<T | null> {

@@ -64,12 +64,14 @@ export async function demoSignIn(): Promise<User | null> {
   return created === "ok" ? passwordSignIn(DEMO_EMAIL, demoPassword()) : null;
 }
 
+// COOKIE_SECURE=false lets a server reached over plain http (no domain or certificate yet) keep people signed in.
+export const secureCookies = () => (process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE !== "false" : process.env.NODE_ENV === "production");
+
 export function setSession(res: NextResponse, user: User) {
   res.cookies.set(SESSION_COOKIE, signSession({ uid: user.uid, email: user.email, demo: user.email === DEMO_EMAIL }), {
     httpOnly: true,
     sameSite: "lax",
-    // COOKIE_SECURE=false lets a server reached over plain http (no domain or certificate yet) keep people signed in.
-    secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE !== "false" : process.env.NODE_ENV === "production",
+    secure: secureCookies(),
     path: "/",
     maxAge: SESSION_DAYS * 86_400,
   });

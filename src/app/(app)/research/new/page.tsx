@@ -5,6 +5,9 @@ import { PageBody, PageHeader } from "@/components/page-header";
 import { NewRunForm } from "@/components/new-run-form";
 import { PlatformStack } from "@/components/platform-icon";
 import { ALL_SOURCES } from "@/lib/types";
+import { cookies } from "next/headers";
+import { getSession } from "@/lib/auth";
+import { DEVICE_COOKIE, runsLeft, TRIAL_RUNS, unlimited } from "@/lib/trials";
 
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -22,6 +25,14 @@ const HOW = [
   },
 ];
 
+// Free runs left on this device, unless the account has no limit.
+async function FormWithAllowance() {
+  const session = await getSession();
+  const limited = session && !unlimited(session);
+  const trial = limited ? { limit: TRIAL_RUNS, left: runsLeft((await cookies()).get(DEVICE_COOKIE)?.value) } : undefined;
+  return <NewRunForm trial={trial} />;
+}
+
 export default function NewResearchPage() {
   return (
     <>
@@ -35,7 +46,7 @@ export default function NewResearchPage() {
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
             <section className="rounded-2xl border p-6 sm:p-8">
               <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-                <NewRunForm />
+                <FormWithAllowance />
               </Suspense>
             </section>
             <aside className="grid content-start gap-6 text-sm">

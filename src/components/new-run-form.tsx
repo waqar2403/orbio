@@ -24,8 +24,10 @@ const EXAMPLE = {
 
 type Form = typeof EXAMPLE;
 
-export function NewRunForm() {
+export function NewRunForm({ trial }: { trial?: { limit: number; left: number } }) {
   const router = useRouter();
+  const [left, setLeft] = useState(trial?.left);
+  const usedUp = left !== undefined && left <= 0;
   const params = useSearchParams();
   const [form, setForm] = useState<Form>({
     productUrl: params.get("productUrl") ?? "",
@@ -118,6 +120,7 @@ export function NewRunForm() {
         body: JSON.stringify({ ...form, depth, sources, links: pendingLinks(), postCounts: counts, tones }),
       });
       const data = await res.json();
+      if (data.limit) setLeft(0);
       if (!res.ok) throw new Error(data.error ?? "Couldn't start the run");
       router.push(`/runs/${data.id}`);
     } catch (err) {
@@ -360,13 +363,20 @@ export function NewRunForm() {
         <TonePicker value={tones} onChange={setTones} disabled={busy} />
       </fieldset>
       <div className="flex flex-wrap items-center gap-3 border-t pt-6">
-        <Button type="submit" disabled={busy} className="transition-transform active:scale-[0.97]">
+        <Button type="submit" disabled={busy || usedUp} className="transition-transform active:scale-[0.97]">
           {busy && <Loader2 className="animate-spin" />}
           {busy ? "Starting research" : "Start research"}
         </Button>
         <Button type="button" variant="ghost" onClick={() => { setForm(EXAMPLE); setErrors({}); }} disabled={busy}>
           <Sparkles /> Use the Olostep example
         </Button>
+        {trial && (
+          <p className="basis-full text-sm text-muted-foreground" aria-live="polite">
+            {usedUp
+              ? `You've used ${trial.limit === 2 ? "both" : "all"} free research runs on this device.`
+              : `${left} of ${trial.limit} free research runs left on this device.`}
+          </p>
+        )}
       </div>
     </form>
   );

@@ -1,17 +1,16 @@
 import { provider } from "@/lib/llm";
 import { after, connection, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { randomUUID } from "node:crypto";
 import { newRun, runPipeline } from "@/lib/pipeline";
 import { visibleRuns } from "@/lib/access";
 import { getSession } from "@/lib/auth";
-import { createRun, listRuns } from "@/lib/store";
+import { createRun } from "@/lib/store";
+import { claimRun, DEVICE_COOKIE, releaseRun, rememberDevice } from "@/lib/trials";
 import { classifyLink } from "@/lib/links";
 import { ALL_SOURCES, MAX_LINKS, POST_COUNT, parseTone, type Depth, type Net, type Platform, type ToneChoice } from "@/lib/types";
 
 export const maxDuration = 800;
-
-// Accounts run on Orbio's DeepSeek and Olostep keys for now, so each gets a daily allowance.
-const ACCOUNT_RUNS_PER_DAY = Number(process.env.ACCOUNT_RUNS_PER_DAY ?? 5);
 
 export async function GET() {
   await connection();
@@ -40,13 +39,6 @@ export async function POST(req: Request) {
   if (docsUrl && !isUrl(docsUrl)) return NextResponse.json({ error: "The docs link must start with https://" }, { status: 400 });
   if (feature.length < 3) return NextResponse.json({ error: "Say which feature to promote." }, { status: 400 });
   if (buyer.length < 3) return NextResponse.json({ error: "Say who the buyer is." }, { status: 400 });
-  if (!session.open) {
-    const since = Date.now() - 86_400_000;
-    const today = (await listRuns()).filter((r) => r.owner === session.uid && r.createdAt > since).length;
-    if (today >= ACCOUNT_RUNS_PER_DAY) {
-      return NextResponse.json({ error: `You've used today's ${ACCOUNT_RUNS_PER_DAY} research runs. Orbio provides the research keys for now, so runs are limited per day.` }, { status: 429 });
-    }
-  }
   // Where to look. Leaving it out means every source.
   let sources: Platform[] | undefined;
   if (body.sources !== undefined) {
@@ -100,7 +92,21 @@ export async function POST(req: Request) {
   });
   run.model = `${provider()!.name} (${provider()!.model})`;
   if (!session.open) run.owner = session.uid;
-  await createRun(run);
+  // Only now, with a valid request, does the device spend one of its free runs.
+  const claim = await claimRun((await cookies()).get(DEVICE_COOKIE)?.value, session);
+  if (!claim.ok) {
+    const res = NextResponse.json({ error: claim.error, limit: true }, { status: 429 });
+    rememberDevice(res, claim);
+    return res;
+  }
+  try {
+    await createRun(run);
+  } catch (e) {
+    await releaseRun(claim);
+    throw e;
+  }
   after(() => runPipeline(run).catch((e) => console.error(`Run ${run.id} ended with an error:`, e)));
-  return NextResponse.json({ id });
+  const res = NextResponse.json({ id });
+  rememberDevice(res, claim);
+  return res;
 }

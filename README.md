@@ -59,11 +59,13 @@ npm run dev
 | `OLOSTEP_API_KEY` | Web research and claim checks. Required. |
 | `DEEPSEEK_API_KEY` or `ANTHROPIC_API_KEY` | The writing model. Claude is used when its key is set. |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY` | Run storage and email login. Run `supabase/runs-data-api.sql` once. Without them, runs are JSON files in `data/` and there is no login. |
-| `ACCOUNT_RUNS_PER_DAY` | Runs each account can start per day (default 5). |
+| `TRIAL_RUNS_PER_DEVICE` | Free research runs per device while Orbio provides the keys (default 2). |
+| `DAILY_RUN_LIMIT` | Research runs the whole site can start per day (default 30). |
+| `UNLIMITED_EMAILS` | Comma-separated account emails with no limits, such as yours. |
 
 ## Accounts
 
-With Supabase set, people sign up with email and password. Each account sees and can delete only its own research. For a limited time Orbio provides DeepSeek and Olostep, so new accounts need no keys. The demo account works like any account. Deleting a run that is still in progress stops it.
+With Supabase set, people sign up with email and password. Each account sees and can delete only its own research. For a limited time Orbio provides DeepSeek and Olostep, so new accounts need no keys. Each device gets 2 free research runs, counted by a cookie, and the whole site has a daily cap. Deleting a run doesn't give the run back. The demo account works like any account. Deleting a run that is still in progress stops it.
 
 ## Deploy
 

@@ -11,7 +11,8 @@ import { claimRun, DEVICE_COOKIE, releaseRun, rememberDevice } from "@/lib/trial
 import { classifyLink } from "@/lib/links";
 import { ALL_SOURCES, MAX_LINKS, POST_COUNT, parseTone, type Depth, type Net, type Platform, type ToneChoice } from "@/lib/types";
 
-export const maxDuration = 800;
+// Vercel Hobby refuses to deploy anything above 300. On Pro this can go up to 800.
+export const maxDuration = 300;
 
 export async function GET() {
   await connection();

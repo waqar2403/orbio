@@ -23,7 +23,7 @@ export const DEFAULT_AUTO: AutoSchedule = { on: false, nets: ["x", "linkedin"], 
 
 const admin = (uid: string) => `${process.env.SUPABASE_URL!.replace(/\/+$/, "")}/auth/v1/admin/users/${uid}`;
 const headers = () => ({ apikey: process.env.SUPABASE_SECRET_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SECRET_KEY}`, "Content-Type": "application/json" });
-const FILE = path.join(process.cwd(), "data", "settings.json");
+const FILE = path.join(process.env.DATA_DIR || (process.env.VERCEL ? "/tmp/orbio" : path.join(process.cwd(), "data")), "settings.json");
 
 export async function getSettings(uid: string): Promise<UserSettings> {
   if (!authEnabled()) {

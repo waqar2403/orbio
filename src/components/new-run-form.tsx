@@ -24,7 +24,7 @@ const EXAMPLE = {
 
 type Form = typeof EXAMPLE;
 
-export function NewRunForm({ trial }: { trial?: { limit: number; left: number } }) {
+export function NewRunForm({ trial, defaultDepth = "standard" }: { trial?: { limit: number; left: number }; defaultDepth?: Depth }) {
   const router = useRouter();
   const [left, setLeft] = useState(trial?.left);
   const usedUp = left !== undefined && left <= 0;
@@ -37,7 +37,7 @@ export function NewRunForm({ trial }: { trial?: { limit: number; left: number } 
   });
   const [depth, setDepth] = useState<Depth>(() => {
     const d = params.get("depth");
-    return d === "quick" || d === "deep" ? d : "standard";
+    return d === "quick" || d === "standard" || d === "deep" ? d : defaultDepth;
   });
   const [sources, setSources] = useState<Platform[]>(() => {
     const picked = (params.get("sources") ?? "").split(",").filter((s): s is Platform => ALL_SOURCES.includes(s as Platform));

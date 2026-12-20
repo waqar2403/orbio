@@ -30,7 +30,8 @@ async function FormWithAllowance() {
   const session = await getSession();
   const limited = session && !unlimited(session);
   const trial = limited ? { limit: TRIAL_RUNS, left: runsLeft((await cookies()).get(DEVICE_COOKIE)?.value) } : undefined;
-  return <NewRunForm trial={trial} />;
+  // Vercel stops a request after its time limit, so a short Quick run is the safe default there.
+  return <NewRunForm trial={trial} defaultDepth={process.env.VERCEL ? "quick" : "standard"} />;
 }
 
 export default function NewResearchPage() {

@@ -18,7 +18,8 @@ const UNLIMITED = (process.env.UNLIMITED_EMAILS ?? "")
   .split(",")
   .map((e) => e.trim().toLowerCase())
   .filter(Boolean);
-const FILE = path.join(process.cwd(), "data", "trials.json");
+// The app folder is read-only on Vercel, where only /tmp can be written (and it resets between instances).
+const FILE = path.join(process.env.DATA_DIR || (process.env.VERCEL ? "/tmp/orbio" : path.join(process.cwd(), "data")), "trials.json");
 const KEEP_DAYS = 7;
 
 type Ledger = { devices: Record<string, number>; days: Record<string, number> };

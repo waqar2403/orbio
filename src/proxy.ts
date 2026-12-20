@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authEnabled, readSession, SESSION_COOKIE } from "@/lib/session";
 
-// The app needs a login. The home page, the login page, auth routes and static files stay public.
+// The app needs a login. The home page, the login page, auth routes, the status page and static files stay public.
 export function proxy(req: NextRequest) {
-  if (!authEnabled()) return NextResponse.next();
+  if (!authEnabled() || req.nextUrl.pathname === "/api/health") return NextResponse.next();
   const session = readSession(req.cookies.get(SESSION_COOKIE)?.value);
   const { pathname, search } = req.nextUrl;
   if (pathname === "/login") return session ? NextResponse.redirect(new URL("/dashboard", req.url)) : NextResponse.next();

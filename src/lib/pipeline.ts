@@ -751,10 +751,10 @@ async function writeStories(t: Tracker) {
 
 async function verifyClaims(t: Tracker, stories: (Story & { keyClaim: string })[]) {
   const b = t.run.brief!;
-  // Under a time limit each check gets 30 seconds, and none start with under 2 minutes left. A check takes
-  // about 20 seconds and is paid for even when it is cut off, so with less time than that none start.
-  // A claim that wasn't checked counts as unclear, which still allows posts.
-  const stopAt = t.run.deadline && Math.min(Date.now() + 30_000, t.run.deadline - 120_000);
+  // Under a time limit the checks stop 2 minutes before the end, which leaves time to write the posts.
+  // A check takes about 20 seconds and is paid for even when it is cut off, so with less time than that
+  // none start. A claim that wasn't checked counts as unclear, which still allows posts.
+  const stopAt = t.run.deadline && t.run.deadline - 120_000;
   if (stopAt && stopAt - Date.now() < 20_000) {
     for (const s of stories) s.checks = [{ claim: s.keyClaim, verdict: "unclear", note: "Not checked: the run was short on time.", sources: [] }];
     t.skip("verify", "Skipped: not enough time left to check claims");

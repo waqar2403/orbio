@@ -1,0 +1,30 @@
+# Render Blueprint: in the Render dashboard pick New, Blueprint, and this repository.
+# Render asks for the values marked sync: false; they are the same keys as on Vercel.
+services:
+  - type: web
+    name: orbio
+    runtime: node
+    plan: free
+    # Closest Render region to the Supabase project in Mumbai.
+    region: singapore
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # The free plan has 512 MB of memory: a smaller heap makes Node clean up before it runs out.
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=400
+      - key: OLOSTEP_API_KEY
+        sync: false
+      - key: QWEN_API_KEY
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false

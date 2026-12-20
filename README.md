@@ -61,7 +61,7 @@ npm run dev
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY` | Run storage and email login. Run `supabase/runs-data-api.sql` once. Without them, runs are JSON files in `data/` and there is no login. |
 | `TRIAL_RUNS_PER_DEVICE` | Free research runs per device while Orbio provides the keys (default 2). |
 | `DAILY_RUN_LIMIT` | Research runs the whole site can start per day (default 30). |
-| `RUN_TIME_LIMIT` | Seconds a run may take on a host that ends long requests. On Vercel it is 300: research gets the first third, and Standard and Deep runs make only the extra searches and full reads that fit in it. Raise `maxDuration` in `src/app/api/runs/route.ts` with it (Vercel Pro allows 800). Other hosts have no limit. |
+| `RUN_TIME_LIMIT` | Seconds a run may take. On Vercel it is 300: research gets the first third, and Standard and Deep runs make only the extra searches and full reads that fit in it (raise `maxDuration` in `src/app/api/runs/route.ts` with it; Vercel Pro allows 800). On Render it is 900. Other hosts have no limit. |
 | `UNLIMITED_EMAILS` | Comma-separated account emails with no limits, such as yours. |
 
 ## Accounts
@@ -72,7 +72,7 @@ With Supabase set, people sign up with email and password. Each account sees and
 
 - **Vercel:** import the repo and add the variables. Use Pro, since runs take up to 15 minutes and Hobby stops functions at 300 seconds. The slideshow is off there (no ffmpeg).
 - **Any Linux server:** `NEXT_OUTPUT=standalone npm run build`, copy `.next/standalone` with `.next/static` inside it, then run `node server.js` with `PORT` set. Without a certificate, set `COOKIE_SECURE=false`. For the slideshow, point `FFMPEG_PATH` at an ffmpeg binary (the `ffmpeg-static` package works), or set `VIDEO_RENDER=off`.
-- **Render:** build `npm install && npm run build`, start `npm start`, `NODE_VERSION=22`. No time limit. The free plan sleeps after 15 idle minutes and is slower.
+- **Render:** `render.yaml` sets it up: in the Render dashboard pick New, Blueprint, this repository, and paste the keys. Runs stop at 15 minutes. The free plan sleeps after 15 idle minutes; run `supabase/keep-awake.sql` once (with your Render address) so Supabase calls `/api/health` every 5 minutes and it stays awake.
 
 ## Known limits
 

@@ -1,7 +1,8 @@
 import { hostname } from "./format";
 import { autoScheduleFinished } from "./auto-schedule";
 import { z } from "zod";
-import { checkPost, opening, planSlots, usableStories, utm, writePost, type Draft, type Slot } from "./content";
+import { checkPost, opening, planSlots, timeToWrite, usableStories, utm, writePost, type Draft, type Slot } from "./content";
+import { DEPTHS_HERE } from "./limits";
 import { provider, structured } from "./llm";
 
 const writer = () => provider()?.name ?? "The model";
@@ -790,7 +791,7 @@ async function checkPosts(t: Tracker, w: NonNullable<Awaited<ReturnType<typeof w
   const job = (slot: Slot) => ({ slot, tones: w.tones, avoidOpenings: w.openings.filter((o) => o !== undefined) });
   const run = async (slot: Slot, draft?: Draft) => {
     try {
-      const c = await checkPost(t.run, job(slot), draft);
+      const c = await checkPost(t.run, job(slot), draft, t.run.deadline);
       t.tokens(c.usage);
       await t.log(`Quality check on ${slot.id} (${slot.angle}): ${c.passed ? "passed" : c.held ? "dropped" : "kept the best version"} after ${c.attempts} ${c.attempts === 1 ? "attempt" : "attempts"}, score ${c.score}`);
       return c.held ? null : c.post;
@@ -802,7 +803,9 @@ async function checkPosts(t: Tracker, w: NonNullable<Awaited<ReturnType<typeof w
   };
   const kept = (await pool(w.drafts, 4, (d) => run(d.slot, d))).filter((p): p is Post => !!p);
   const missing = w.count - kept.length;
-  if (missing > 0) {
+  if (missing > 0 && !timeToWrite(t.run.deadline)) {
+    await t.log(`No time left to replace ${missing} dropped ${missing === 1 ? "post" : "posts"}`);
+  } else if (missing > 0) {
     await t.log(`Writing ${missing} more ${missing === 1 ? "post" : "posts"} to replace the ones that were dropped`);
     const extra = planSlots(w.usable, missing, w.count + 1, [...kept, ...w.drafts.map((d) => d.post)]);
     kept.push(...(await pool(extra, 4, (slot) => run(slot))).filter((p): p is Post => !!p));
@@ -851,7 +854,7 @@ export async function runPipeline(run: Run) {
     else t.skip("review", "Skipped: no posts to check");
     run.status = run.posts?.some((p) => !p.rejected) ? "done" : "abstained";
     if (run.status === "abstained" && !run.abstainReason) {
-      run.abstainReason = "Orbio couldn't write posts that met its quality bar from this research. Try a Standard or Deep run, or a more specific feature.";
+      run.abstainReason = "Orbio couldn't write posts that met its quality bar from this research. " + (DEPTHS_HERE.length > 1 ? "Try a Standard or Deep run, or a more specific feature." : "Try a more specific feature.");
     }
     await t.save();
     // The owner's auto-schedule agent, if it's on, puts the new posts in the planner.

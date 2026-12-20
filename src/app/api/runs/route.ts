@@ -9,7 +9,8 @@ import { createRun } from "@/lib/store";
 import { hostname } from "@/lib/format";
 import { claimRun, DEVICE_COOKIE, releaseRun, rememberDevice } from "@/lib/trials";
 import { classifyLink } from "@/lib/links";
-import { ALL_SOURCES, MAX_LINKS, POST_COUNT, parseTone, type Depth, type Net, type Platform, type ToneChoice } from "@/lib/types";
+import { deadline, DEFAULT_DEPTH, DEPTHS_HERE } from "@/lib/limits";
+import { ALL_SOURCES, DEPTHS, MAX_LINKS, POST_COUNT, parseTone, type Depth, type Net, type Platform, type ToneChoice } from "@/lib/types";
 
 // Vercel Hobby refuses to deploy anything above 300. On Pro this can go up to 800.
 export const maxDuration = 300;
@@ -28,6 +29,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const stopBy = deadline();
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Log in to continue." }, { status: 401 });
   const body = await req.json().catch(() => ({}));
@@ -35,12 +37,13 @@ export async function POST(req: Request) {
   const docsUrl = String(body.docsUrl ?? "").trim();
   const feature = String(body.feature ?? "").trim();
   const buyer = String(body.buyer ?? "").trim();
-  const depth: Depth = ["quick", "standard", "deep"].includes(body.depth) ? body.depth : "standard";
+  const depth: Depth = ["quick", "standard", "deep"].includes(body.depth) ? body.depth : DEFAULT_DEPTH;
   const isUrl = (u: string) => /^https?:\/\/\S+\.\S+/.test(u);
   if (!isUrl(productUrl)) return NextResponse.json({ error: "Enter the product's web address, starting with https://" }, { status: 400 });
   if (docsUrl && !isUrl(docsUrl)) return NextResponse.json({ error: "The docs link must start with https://" }, { status: 400 });
   if (feature.length < 3) return NextResponse.json({ error: "Say which feature to promote." }, { status: 400 });
   if (buyer.length < 3) return NextResponse.json({ error: "Say who the buyer is." }, { status: 400 });
+  if (!DEPTHS_HERE.includes(depth)) return NextResponse.json({ error: `${DEPTHS[depth].label} runs are off for now. Pick Quick instead.` }, { status: 400 });
   // Where to look. Leaving it out means every source.
   let sources: Platform[] | undefined;
   if (body.sources !== undefined) {
@@ -93,6 +96,7 @@ export async function POST(req: Request) {
     ...(tones ? { tones } : {}),
   });
   run.model = `${provider()!.name} (${provider()!.model})`;
+  if (stopBy) run.deadline = stopBy;
   if (!session.open) run.owner = session.uid;
   // Only now, with a valid request, does the device spend one of its free runs.
   const claim = await claimRun((await cookies()).get(DEVICE_COOKIE)?.value, session);

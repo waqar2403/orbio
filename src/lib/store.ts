@@ -138,13 +138,14 @@ const api = {
 
 // ---------- public API ----------
 
-// A host can stop a run partway (Vercel ends a function after its time limit). No run takes 20 minutes,
-// so one still "running" after that was stopped and is shown as failed instead of running forever.
+// A host can stop a run partway (Vercel ends a function after its time limit). A run still "running" after
+// its deadline, or after 20 minutes when it has none, was stopped: show it as failed, not running forever.
 const STALE_MS = 20 * 60 * 1000;
 function settle(run: Run): Run {
-  if (run.status === "running" && Date.now() - run.createdAt > STALE_MS) {
+  const end = run.deadline ? run.deadline + 30_000 : run.createdAt + STALE_MS;
+  if (run.status === "running" && Date.now() > end) {
     run.status = "failed";
-    run.error = "The run stopped before it finished. Try again, or pick Quick for a shorter run.";
+    run.error = `The run stopped before it finished. Try again${run.input.depth === "quick" ? "" : ", or pick Quick for a shorter run"}.`;
   }
   return run;
 }

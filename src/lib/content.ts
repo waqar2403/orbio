@@ -15,6 +15,21 @@ const NETS: Net[] = ["x", "linkedin"];
 const NET_NAME: Record<Net, string> = { x: "X", linkedin: "LinkedIn" };
 const MAX_ATTEMPTS = 3;
 
+// With a deadline, no rewrite starts in the last minute (one takes about 40 seconds with its check),
+// and anything unfinished 20 seconds before the end is dropped, which leaves time to save the run.
+const REWRITE_MS = 60_000;
+const SAVE_MS = 20_000;
+export const timeToWrite = (deadline?: number) => !deadline || Date.now() < deadline - REWRITE_MS;
+
+function inTime<T>(deadline: number | undefined, work: Promise<T>): Promise<T> {
+  if (!deadline) return work;
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("no time left")), Math.max(0, deadline - SAVE_MS - Date.now()));
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 export type Slot = { id: string; storyId: string; angle: Angle };
 export type WriteJob = { slot: Slot; tones: Record<Net, ToneChoice>; avoidOpenings?: string[]; feedback?: Feedback };
 type Feedback = Partial<Record<Net, PostReview>> & { facts?: string };
@@ -182,22 +197,36 @@ const rank = (c: Pick<Checked, "passed" | "held" | "score">) => (c.passed ? 2000
 
 // Check one post. While it falls short, write it again with the editor's notes, up to 3 attempts.
 // Returns the best attempt; the caller drops a post that is still off-topic or ungrounded.
-export async function checkPost(run: Run, job: WriteJob, first?: Draft): Promise<Checked> {
+// Near the deadline it stops early and returns the best attempt so far.
+export async function checkPost(run: Run, job: WriteJob, first?: Draft, deadline?: number): Promise<Checked> {
   let usage = ZERO;
   let best: Omit<Checked, "usage"> | null = null;
   let feedback: Feedback | undefined;
   let tried = 0;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    tried = attempt;
-    let draft: Draft;
-    if (attempt === 1 && first) draft = first;
-    else {
-      const w = await writePost(run, { ...job, feedback });
-      usage = sum(usage, w.usage);
-      draft = w;
+    if (best && !timeToWrite(deadline)) break;
+    const attemptPost = async () => {
+      let draft: Draft;
+      if (attempt === 1 && first) draft = first;
+      else {
+        const w = await writePost(run, { ...job, feedback });
+        usage = sum(usage, w.usage);
+        draft = w;
+      }
+      const g = await grade(run, draft.post, job.tones);
+      usage = sum(usage, g.usage);
+      return { draft, g };
+    };
+    let result: Awaited<ReturnType<typeof attemptPost>>;
+    try {
+      result = await inTime(deadline, attemptPost());
+    } catch (e) {
+      // A rewrite that fails or runs out of time doesn't lose the attempt before it.
+      if (best) break;
+      throw e;
     }
-    const g = await grade(run, draft.post, job.tones);
-    usage = sum(usage, g.usage);
+    tried = attempt;
+    const { draft, g } = result;
     const held = draft.problems.length > 0 || NETS.some((n) => g.reviews[n].verdict === "hold");
     const passed = !held && NETS.every((n) => g.reviews[n].verdict === "ready");
     const score = Math.min(...NETS.map((n) => g.reviews[n].score));

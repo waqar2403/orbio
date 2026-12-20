@@ -357,6 +357,8 @@ export type Run = {
   sample?: boolean;
   model?: string;
   createdAt: number;
+  // When the host will end the run (see limits.ts). Missing when there is no time limit.
+  deadline?: number;
   input: RunInput;
   status: "running" | "done" | "failed" | "abstained";
   // The account that started the run. Runs from before accounts have none and belong to the demo account.

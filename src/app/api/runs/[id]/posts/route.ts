@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkPost, nextPostNumber, opening, planSlots, usableStories } from "@/lib/content";
+import { deadline } from "@/lib/limits";
 import { provider } from "@/lib/llm";
 import { readRun } from "@/lib/access";
 import { changeRun } from "@/lib/store";
@@ -12,6 +13,7 @@ const MORE_POSTS_MAX = 5;
 // More posts from research that's already done: no new searches, so no Olostep credits.
 // Body: { count: 1 to 5, tones?: { x, linkedin } }. Each post passes the same quality check as a run's.
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const stopBy = deadline();
   const { id } = await ctx.params;
   const body = await req.json().catch(() => ({}));
   const count = Number(body.count);
@@ -35,7 +37,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const results = await Promise.all(
     slots.map(async (slot) => {
       try {
-        const c = await checkPost(run, { slot, tones, avoidOpenings: openings });
+        const c = await checkPost(run, { slot, tones, avoidOpenings: openings }, undefined, stopBy);
         tokens.input += c.usage.inputTokens;
         tokens.output += c.usage.outputTokens;
         return c.held ? null : c.post;

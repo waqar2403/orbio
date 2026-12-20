@@ -47,11 +47,11 @@ export const OLOSTEP_ENDPOINTS: { id: OlostepEndpoint; label: string; one: strin
 
 export const DEPTHS: Record<
   Depth,
-  { label: string; blurb: string; minutes: string; credits: string; pages: number; queries: number; perSearch: number; xPosts: number; threads: number; followUp: number }
+  { label: string; minutes: string; credits: string; pages: number; queries: number; perSearch: number; xPosts: number; threads: number; followUp: number }
 > = {
-  quick: { label: "Quick", blurb: "A first look. Fewer searches, snippets only.", minutes: "3 to 5", credits: "80 to 130", pages: 2, queries: 6, perSearch: 5, xPosts: 8, threads: 0, followUp: 0 },
-  standard: { label: "Standard", blurb: "Reads the best threads in full.", minutes: "6 to 9", credits: "150 to 250", pages: 4, queries: 10, perSearch: 6, xPosts: 12, threads: 8, followUp: 0 },
-  deep: { label: "Deep", blurb: "More searches, then a second round using the exact words people used.", minutes: "9 to 15", credits: "300 to 450", pages: 6, queries: 14, perSearch: 8, xPosts: 15, threads: 16, followUp: 6 },
+  quick: { label: "Quick", minutes: "3 to 5", credits: "80 to 130", pages: 2, queries: 6, perSearch: 5, xPosts: 8, threads: 0, followUp: 0 },
+  standard: { label: "Standard", minutes: "6 to 9", credits: "150 to 250", pages: 4, queries: 10, perSearch: 6, xPosts: 12, threads: 8, followUp: 0 },
+  deep: { label: "Deep", minutes: "9 to 15", credits: "300 to 450", pages: 6, queries: 14, perSearch: 8, xPosts: 15, threads: 16, followUp: 6 },
 };
 
 export type RunInput = {

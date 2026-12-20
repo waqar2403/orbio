@@ -29,6 +29,8 @@ The Linear sample: 28 Olostep calls (1 Maps, 17 Scrapes, 7 Searches, 3 Answers),
 | Standard | 10 | up to 8 | 6 to 9 min | 150 to 250 |
 | Deep | 14, plus 6 follow-ups | up to 16 | 9 to 15 min | 300 to 450 |
 
+Quick is the default. The form shows only each depth's time.
+
 Writing more posts from a finished run uses no Olostep credits.
 
 ## What you get

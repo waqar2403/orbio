@@ -8,8 +8,8 @@ export const LIMIT = Number(process.env.RUN_TIME_LIMIT) || (process.env.VERCEL ?
 // When work that starts now has to be finished. Undefined when the host sets no limit.
 export const deadline = () => (LIMIT ? Date.now() + LIMIT * 1000 : undefined);
 
-// Every depth runs under a limit, but under 800 seconds only Quick does all of its work, so it is the default there.
-export const DEFAULT_DEPTH: Depth = LIMIT && LIMIT < 800 ? "quick" : "standard";
+// Quick is the default everywhere: the fastest run, with the fewest searches. Standard and Deep are a click away.
+export const DEFAULT_DEPTH: Depth = "quick";
 
 // Under a time limit, research gets the first third of it and judging, writing and checking the rest.
 // The searches a Quick run makes always run; extra searches and full reads stop at this point.

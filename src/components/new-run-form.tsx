@@ -24,8 +24,8 @@ const EXAMPLE = {
 
 type Form = typeof EXAMPLE;
 
-// `minutesLimit` is set where the host stops a run after a few minutes: a run does what fits in that time.
-export function NewRunForm({ trial, defaultDepth = "standard", minutesLimit }: { trial?: { limit: number; left: number }; defaultDepth?: Depth; minutesLimit?: number }) {
+// `minutesLimit` is set where the host stops a run after a few minutes: a longer depth then shows that cap as its time.
+export function NewRunForm({ trial, defaultDepth = "quick", minutesLimit }: { trial?: { limit: number; left: number }; defaultDepth?: Depth; minutesLimit?: number }) {
   const router = useRouter();
   const [left, setLeft] = useState(trial?.left);
   const usedUp = left !== undefined && left <= 0;
@@ -306,18 +306,13 @@ export function NewRunForm({ trial, defaultDepth = "standard", minutesLimit }: {
                     ))}
                   </span>
                 </span>
-                <span className="text-xs leading-snug text-muted-foreground">{d.blurb}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {minutesLimit && Number(d.minutes.split(" ").at(-1)) > minutesLimit ? `up to ${minutesLimit} min` : `${d.minutes} min`}
+                </span>
               </button>
             );
           })}
         </div>
-        <p className="text-sm text-muted-foreground">
-          {DEPTHS[depth].queries + DEPTHS[depth].followUp} searches
-          {DEPTHS[depth].threads ? `, up to ${DEPTHS[depth].threads} threads read in full` : ""} ·{" "}
-          {minutesLimit && Number(DEPTHS[depth].minutes.split(" ").at(-1)) > minutesLimit
-            ? `${minutesLimit} min at most here, so it searches and reads what fits in that time`
-            : `about ${DEPTHS[depth].minutes} min`}
-        </p>
         <ProvidedNotice compact />
       </fieldset>
       <fieldset className="grid gap-2" disabled={busy}>

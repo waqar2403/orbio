@@ -5,7 +5,7 @@ import { PageBody, PageHeader } from "@/components/page-header";
 import { NewRunForm } from "@/components/new-run-form";
 import { PlatformStack } from "@/components/platform-icon";
 import { ALL_SOURCES } from "@/lib/types";
-import { DEFAULT_DEPTH, DEPTHS_HERE } from "@/lib/limits";
+import { DEFAULT_DEPTH, LIMIT } from "@/lib/limits";
 import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth";
 import { DEVICE_COOKIE, runsLeft, TRIAL_RUNS, unlimited } from "@/lib/trials";
@@ -31,7 +31,7 @@ async function FormWithAllowance() {
   const session = await getSession();
   const limited = session && !unlimited(session);
   const trial = limited ? { limit: TRIAL_RUNS, left: runsLeft((await cookies()).get(DEVICE_COOKIE)?.value) } : undefined;
-  return <NewRunForm trial={trial} depths={DEPTHS_HERE} defaultDepth={DEFAULT_DEPTH} />;
+  return <NewRunForm trial={trial} defaultDepth={DEFAULT_DEPTH} minutesLimit={LIMIT ? Math.floor(LIMIT / 60) : undefined} />;
 }
 
 export default function NewResearchPage() {

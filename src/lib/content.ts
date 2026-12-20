@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { criticContext, reviewPost, shortenForX } from "./critic";
 import { hostname, undash, X_LIMIT, xLength } from "./format";
+import { before } from "./limits";
 import { structured } from "./llm";
 import { quoteIsInSource } from "./quotes";
 import { ANGLE_ORDER, ANGLES, PLATFORM_LABEL, toneGuide, type Angle, type Net, type Post, type PostReview, type Run, type Story, type ToneChoice } from "./types";
@@ -20,15 +21,7 @@ const MAX_ATTEMPTS = 3;
 const REWRITE_MS = 60_000;
 const SAVE_MS = 20_000;
 export const timeToWrite = (deadline?: number) => !deadline || Date.now() < deadline - REWRITE_MS;
-
-function inTime<T>(deadline: number | undefined, work: Promise<T>): Promise<T> {
-  if (!deadline) return work;
-  let timer: ReturnType<typeof setTimeout>;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("no time left")), Math.max(0, deadline - SAVE_MS - Date.now()));
-  });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
-}
+export const inTime = <T>(deadline: number | undefined, work: Promise<T>) => before(deadline && deadline - SAVE_MS, work);
 
 export type Slot = { id: string; storyId: string; angle: Angle };
 export type WriteJob = { slot: Slot; tones: Record<Net, ToneChoice>; avoidOpenings?: string[]; feedback?: Feedback };

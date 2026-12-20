@@ -9,8 +9,8 @@ import { createRun } from "@/lib/store";
 import { hostname } from "@/lib/format";
 import { claimRun, DEVICE_COOKIE, releaseRun, rememberDevice } from "@/lib/trials";
 import { classifyLink } from "@/lib/links";
-import { deadline, DEFAULT_DEPTH, DEPTHS_HERE } from "@/lib/limits";
-import { ALL_SOURCES, DEPTHS, MAX_LINKS, POST_COUNT, parseTone, type Depth, type Net, type Platform, type ToneChoice } from "@/lib/types";
+import { deadline, DEFAULT_DEPTH } from "@/lib/limits";
+import { ALL_SOURCES, MAX_LINKS, POST_COUNT, parseTone, type Depth, type Net, type Platform, type ToneChoice } from "@/lib/types";
 
 // Vercel Hobby refuses to deploy anything above 300. On Pro this can go up to 800.
 export const maxDuration = 300;
@@ -43,7 +43,6 @@ export async function POST(req: Request) {
   if (docsUrl && !isUrl(docsUrl)) return NextResponse.json({ error: "The docs link must start with https://" }, { status: 400 });
   if (feature.length < 3) return NextResponse.json({ error: "Say which feature to promote." }, { status: 400 });
   if (buyer.length < 3) return NextResponse.json({ error: "Say who the buyer is." }, { status: 400 });
-  if (!DEPTHS_HERE.includes(depth)) return NextResponse.json({ error: `${DEPTHS[depth].label} runs are off for now. Pick Quick instead.` }, { status: 400 });
   // Where to look. Leaving it out means every source.
   let sources: Platform[] | undefined;
   if (body.sources !== undefined) {

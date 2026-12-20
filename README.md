@@ -61,7 +61,7 @@ npm run dev
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY` | Run storage and email login. Run `supabase/runs-data-api.sql` once. Without them, runs are JSON files in `data/` and there is no login. |
 | `TRIAL_RUNS_PER_DEVICE` | Free research runs per device while Orbio provides the keys (default 2). |
 | `DAILY_RUN_LIMIT` | Research runs the whole site can start per day (default 30). |
-| `RUN_TIME_LIMIT` | Seconds a run may take on a host that ends long requests. On Vercel it is 300, which allows Quick runs only. 800 also allows Standard (raise `maxDuration` in `src/app/api/runs/route.ts` too). Other hosts have no limit. |
+| `RUN_TIME_LIMIT` | Seconds a run may take on a host that ends long requests. On Vercel it is 300: research gets the first third, and Standard and Deep runs make only the extra searches and full reads that fit in it. Raise `maxDuration` in `src/app/api/runs/route.ts` with it (Vercel Pro allows 800). Other hosts have no limit. |
 | `UNLIMITED_EMAILS` | Comma-separated account emails with no limits, such as yours. |
 
 ## Accounts

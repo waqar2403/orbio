@@ -1,8 +1,8 @@
 import { hostname } from "./format";
 import { autoScheduleFinished } from "./auto-schedule";
 import { z } from "zod";
-import { checkPost, opening, planSlots, timeToWrite, usableStories, utm, writePost, type Draft, type Slot } from "./content";
-import { DEPTHS_HERE } from "./limits";
+import { checkPost, inTime, opening, planSlots, timeToWrite, usableStories, utm, writePost, type Draft, type Slot } from "./content";
+import { before, researchEnd } from "./limits";
 import { provider, structured } from "./llm";
 
 const writer = () => provider()?.name ?? "The model";
@@ -188,9 +188,11 @@ async function readProduct(t: Tracker) {
   const { feature, buyer } = t.run.input;
   await t.start("read", "Finding the right product pages with Olostep Maps");
   const urls = await pickPages(t);
+  // Under a time limit the pages share the text of a Quick run's two, so the model reads it just as fast.
+  const maxChars = t.run.deadline ? Math.min(25_000, Math.floor(50_000 / urls.length)) : 25_000;
   const pages = await pool(urls, 4, async (u) => {
     try {
-      const p = await olostep.scrape(u, { maxChars: 25_000 });
+      const p = await olostep.scrape(u, { maxChars });
       t.credits(p.credits, "scrapes");
       await t.log(`Scraped ${u} (${p.markdown.length.toLocaleString()} characters)`);
       return p;
@@ -361,13 +363,31 @@ function cleanThread(md: string) {
 // sit behind sign-in walls, so those stay as search snippets.
 const READABLE: Platform[] = ["hn", "stackoverflow", "github", "indiehackers", "producthunt"];
 
-async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evidence, "id">) => void, save: () => Promise<void>) {
+// A call that is still out this long after research time ends is given up.
+const GRACE_MS = 15_000;
+
+// Runs searches four at a time. The first `keep` always run; the rest don't start after `stopAt`.
+// Returns the searches that were skipped.
+async function runQueries(
+  t: Tracker,
+  queries: PlannedQuery[],
+  add: (e: Omit<Evidence, "id">) => void,
+  save: () => Promise<void>,
+  { stopAt, keep = 0 }: { stopAt?: number; keep?: number } = {},
+) {
   const d = depthOf(t);
+  const skipped: PlannedQuery[] = [];
   await pool(queries, 4, async (q) => {
+    const extra = queries.indexOf(q) >= keep;
+    if (extra && stopAt && Date.now() >= stopAt) {
+      skipped.push(q);
+      return;
+    }
+    const cut = <T>(work: Promise<T>) => (extra ? before(stopAt && stopAt + GRACE_MS, work) : work);
     try {
       if (q.platform === "x") {
         const searchX = async (query: string) => {
-          const p = await olostep.scrape(`https://x.com/search?q=${encodeURIComponent(query)}&f=live`, { waitMs: 3000, maxChars: 60_000 });
+          const p = await cut(olostep.scrape(`https://x.com/search?q=${encodeURIComponent(query)}&f=live`, { waitMs: 3000, maxChars: 60_000 }));
           t.credits(p.credits, "scrapes");
           return parseXSearch(p.markdown);
         };
@@ -394,12 +414,12 @@ async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evi
         await t.log(`X "${q.query}": ${posts.length} posts`);
       } else if (q.platform === "github") {
         // Web search mostly returns GitHub code pages, so read GitHub's own issue search instead.
-        const p = await olostep.scrape(githubIssueSearch(q.query), { waitMs: 1500 });
+        const p = await cut(olostep.scrape(githubIssueSearch(q.query), { waitMs: 1500 }));
         t.credits(p.credits, "scrapes");
         let issues = parseGitHubIssues(p.markdown);
         if (!issues.length) {
           // Fall back to Olostep Search and keep only issue and discussion pages.
-          const r = await olostep.search(q.query, { includeDomains: DOMAINS.github, limit: d.perSearch * 2 });
+          const r = await cut(olostep.search(q.query, { includeDomains: DOMAINS.github, limit: d.perSearch * 2 }));
           t.credits(r.credits, "searches");
           issues = r.links.filter((l) => GITHUB_THREAD.test(l.url));
         }
@@ -408,7 +428,7 @@ async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evi
         );
         await t.log(`GitHub issues "${q.query}": ${Math.min(issues.length, d.perSearch)} issues`);
       } else {
-        const r = await olostep.search(q.query, { includeDomains: DOMAINS[q.platform], limit: d.perSearch });
+        const r = await cut(olostep.search(q.query, { includeDomains: DOMAINS[q.platform], limit: d.perSearch }));
         t.credits(r.credits, "searches");
         const links = r.links;
         links.forEach((l) =>
@@ -427,6 +447,7 @@ async function runQueries(t: Tracker, queries: PlannedQuery[], add: (e: Omit<Evi
     }
     await save();
   });
+  return skipped;
 }
 
 const FollowSchema = z.object({ queries: PlanSchema.shape.queries });
@@ -447,12 +468,16 @@ async function discover(t: Tracker) {
     return t.save();
   };
 
-  await runQueries(t, t.run.queries!, add, save);
+  // Under a time limit, the extra work of Standard and Deep runs only fills the research time left.
+  const stopAt = researchEnd(t.run);
+  const late = (marginMs = 0) => !!stopAt && Date.now() >= stopAt - marginMs;
+  const skipped = await runQueries(t, t.run.queries!, add, save, { stopAt, keep: DEPTHS.quick.queries });
   await readLinks(t, add);
   await save();
 
   // Deep runs: a second round written from the exact words people used in round one.
-  if (d.followUp && found.length) {
+  if (d.followUp && found.length && late(30_000)) await t.log("Out of research time: the second round of searches was skipped");
+  else if (d.followUp && found.length) {
     await t.log(`${writer()} is writing follow-up searches from the words people used`);
     const b = t.run.brief!;
     const sample = found
@@ -460,7 +485,7 @@ async function discover(t: Tracker) {
       .map((e) => `- [${PLATFORM_LABEL[e.platform]}] ${e.text.replace(/\s+/g, " ").slice(0, 220)}`)
       .join("\n");
     try {
-      const { data, usage } = await structured({
+      const { data, usage } = await before(stopAt, structured({
         effort: "low",
         schema: FollowSchema,
         system: "You refine searches using the phrases real buyers used. " + QUERY_RULES,
@@ -470,30 +495,38 @@ async function discover(t: Tracker) {
       `Searches already run:\n${t.run.queries!.map((q) => `- ${q.platform}: ${q.query}`).join("\n")}\n\n` +
           `What people wrote:\n${sample}\n\n` +
           `Write ${d.followUp + 3} new searches that reuse the strongest phrases people used about the problem. Do not repeat a search already run.`,
-      });
+      }));
       t.tokens(usage);
       const extra = tidyPlan(t, data.queries, d.followUp, 2);
       t.run.queries = [...t.run.queries!, ...extra];
       await t.log(`Round two: ${extra.length} searches`);
-      await runQueries(t, extra, add, save);
+      skipped.push(...(await runQueries(t, extra, add, save, { stopAt })));
     } catch (e) {
       await t.log(`Round two skipped: ${(e as Error).message}`);
     }
   }
 
   // Read the most promising threads in full, so quotes come from real comments, not search snippets.
-  if (d.threads) {
+  if (d.threads && late()) await t.log("Out of research time: no threads were read in full");
+  else if (d.threads) {
     // Take threads round-robin across sites so one site doesn't use up the budget.
     const queues = READABLE.map((p) => found.filter((e) => e.platform === p));
     const picks: Evidence[] = [];
     while (picks.length < d.threads && queues.some((q) => q.length)) for (const q of queues) if (q.length && picks.length < d.threads) picks.push(q.shift()!);
     if (picks.length) await t.log(`Reading ${picks.length} threads in full with Olostep`);
     let read = 0;
+    let notRead = 0;
+    // Shorter threads under a time limit keep the judging step quick.
+    const keepChars = t.run.deadline ? 4000 : 9000;
     await pool(picks, 4, async (e) => {
+      if (late()) {
+        notRead++;
+        return;
+      }
       try {
-        const p = await olostep.scrape(e.url, { maxChars: 40_000 });
+        const p = await before(stopAt && stopAt + GRACE_MS, olostep.scrape(e.url, { maxChars: 40_000 }));
         t.credits(p.credits, "scrapes");
-        const text = cleanThread(p.markdown).slice(0, 9000);
+        const text = cleanThread(p.markdown).slice(0, keepChars);
         if (text.length > e.text.length) {
           e.text = `${e.title}\n${text}`;
           read++;
@@ -502,7 +535,11 @@ async function discover(t: Tracker) {
         await t.log(`Couldn't read ${hostname(e.url)}: ${(err as Error).message}`);
       }
     });
-    await t.log(`Read ${read} of ${picks.length} threads in full`);
+    await t.log(`Read ${read} of ${picks.length} threads in full${notRead ? `; ${notRead} not started, out of research time` : ""}`);
+  }
+  if (skipped.length) {
+    t.run.queries = t.run.queries!.filter((q) => !skipped.includes(q));
+    await t.log(`Out of research time: skipped ${skipped.length} of the planned searches`);
   }
 
   const kept = found.filter((e) => e.text.trim().length >= 60);
@@ -713,15 +750,25 @@ async function writeStories(t: Tracker) {
 // ---------- step 6: verify claims with Olostep Answers ----------
 
 async function verifyClaims(t: Tracker, stories: (Story & { keyClaim: string })[]) {
-  await t.start("verify", "Checking each story's key claim on the live web");
   const b = t.run.brief!;
+  // Under a time limit each check gets 30 seconds, and none start with under 2 minutes left. A check takes
+  // about 20 seconds and is paid for even when it is cut off, so with less time than that none start.
+  // A claim that wasn't checked counts as unclear, which still allows posts.
+  const stopAt = t.run.deadline && Math.min(Date.now() + 30_000, t.run.deadline - 120_000);
+  if (stopAt && stopAt - Date.now() < 20_000) {
+    for (const s of stories) s.checks = [{ claim: s.keyClaim, verdict: "unclear", note: "Not checked: the run was short on time.", sources: [] }];
+    t.skip("verify", "Skipped: not enough time left to check claims");
+    await t.save();
+    return;
+  }
+  await t.start("verify", "Checking each story's key claim on the live web");
   await pool(stories, 3, async (s) => {
     try {
-      const r = await olostep.answer(
+      const r = await before(stopAt, olostep.answer(
         `Is this true about ${b.name} (${t.run.input.productUrl})? "${s.keyClaim}" ` +
           "Answer supported, unclear or contradicted, based on the product's own documentation or reliable sources.",
         { verdict: "supported, unclear or contradicted", explanation: "" },
-      );
+      ));
       t.credits(r.credits, "answers");
       const v = (r.json.verdict ?? "").toLowerCase();
       const verdict: ClaimCheck["verdict"] = v.includes("contradict")
@@ -767,7 +814,7 @@ async function writePosts(t: Tracker) {
   const drafts = (
     await pool(planSlots(usable, count, 1), 4, async (slot) => {
       try {
-        const d = await writePost(t.run, { slot, tones, avoidOpenings: [...openings] });
+        const d = await inTime(t.run.deadline, writePost(t.run, { slot, tones, avoidOpenings: [...openings] }));
         t.tokens(d.usage);
         openings.push(opening(d.post.x));
         return d;
@@ -854,7 +901,7 @@ export async function runPipeline(run: Run) {
     else t.skip("review", "Skipped: no posts to check");
     run.status = run.posts?.some((p) => !p.rejected) ? "done" : "abstained";
     if (run.status === "abstained" && !run.abstainReason) {
-      run.abstainReason = "Orbio couldn't write posts that met its quality bar from this research. " + (DEPTHS_HERE.length > 1 ? "Try a Standard or Deep run, or a more specific feature." : "Try a more specific feature.");
+      run.abstainReason = "Orbio couldn't write posts that met its quality bar from this research. Try a Standard or Deep run, or a more specific feature.";
     }
     await t.save();
     // The owner's auto-schedule agent, if it's on, puts the new posts in the planner.

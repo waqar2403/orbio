@@ -24,10 +24,8 @@ const EXAMPLE = {
 
 type Form = typeof EXAMPLE;
 
-const ALL_DEPTHS = Object.keys(DEPTHS) as Depth[];
-
-// `depths` are the ones this host has time to finish. The others stay visible but can't be picked.
-export function NewRunForm({ trial, depths = ALL_DEPTHS, defaultDepth = "standard" }: { trial?: { limit: number; left: number }; depths?: Depth[]; defaultDepth?: Depth }) {
+// `minutesLimit` is set where the host stops a run after a few minutes: a run does what fits in that time.
+export function NewRunForm({ trial, defaultDepth = "standard", minutesLimit }: { trial?: { limit: number; left: number }; defaultDepth?: Depth; minutesLimit?: number }) {
   const router = useRouter();
   const [left, setLeft] = useState(trial?.left);
   const usedUp = left !== undefined && left <= 0;
@@ -39,8 +37,8 @@ export function NewRunForm({ trial, depths = ALL_DEPTHS, defaultDepth = "standar
     buyer: params.get("buyer") ?? "",
   });
   const [depth, setDepth] = useState<Depth>(() => {
-    const d = params.get("depth") as Depth;
-    return depths.includes(d) ? d : defaultDepth;
+    const d = params.get("depth");
+    return d === "quick" || d === "standard" || d === "deep" ? d : defaultDepth;
   });
   const [sources, setSources] = useState<Platform[]>(() => {
     const picked = (params.get("sources") ?? "").split(",").filter((s): s is Platform => ALL_SOURCES.includes(s as Platform));
@@ -285,21 +283,19 @@ export function NewRunForm({ trial, depths = ALL_DEPTHS, defaultDepth = "standar
       <fieldset className="grid gap-2" disabled={busy}>
         <legend className="mb-2 text-sm font-medium">How deep to go</legend>
         <div role="radiogroup" className="grid gap-2 sm:grid-cols-3">
-          {ALL_DEPTHS.map((k, i) => {
+          {(Object.keys(DEPTHS) as Depth[]).map((k, i) => {
             const d = DEPTHS[k];
             const on = depth === k;
-            const off = !depths.includes(k);
             return (
               <button
                 key={k}
                 type="button"
                 role="radio"
                 aria-checked={on}
-                disabled={off}
                 onClick={() => setDepth(k)}
                 className={cn(
                   "grid content-start gap-2 rounded-xl border p-3 text-left transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-                  off ? "cursor-not-allowed opacity-50" : on ? "border-brand bg-brand-soft" : "hover:bg-muted/50",
+                  on ? "border-brand bg-brand-soft" : "hover:bg-muted/50",
                 )}
               >
                 <span className="flex items-center justify-between">
@@ -317,8 +313,10 @@ export function NewRunForm({ trial, depths = ALL_DEPTHS, defaultDepth = "standar
         </div>
         <p className="text-sm text-muted-foreground">
           {DEPTHS[depth].queries + DEPTHS[depth].followUp} searches
-          {DEPTHS[depth].threads ? `, up to ${DEPTHS[depth].threads} threads read in full` : ""} · about {DEPTHS[depth].minutes} min
-          {depths.length < ALL_DEPTHS.length && `. ${ALL_DEPTHS.filter((k) => !depths.includes(k)).map((k) => DEPTHS[k].label).join(" and ")} runs are off for now.`}
+          {DEPTHS[depth].threads ? `, up to ${DEPTHS[depth].threads} threads read in full` : ""} ·{" "}
+          {minutesLimit && Number(DEPTHS[depth].minutes.split(" ").at(-1)) > minutesLimit
+            ? `${minutesLimit} min at most here, so it searches and reads what fits in that time`
+            : `about ${DEPTHS[depth].minutes} min`}
         </p>
         <ProvidedNotice compact />
       </fieldset>

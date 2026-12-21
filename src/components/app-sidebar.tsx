@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDays, ChevronRight, LayoutDashboard, List, LogOut, Plus, Settings } from "lucide-react";
+import { CalendarDays, ChevronRight, LayoutDashboard, ListChecks, LogOut, Plus, Settings } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -98,7 +98,7 @@ export function AppSidebar({ runs: initial = [], user = null }: { runs?: Sidebar
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
-            {/* gap-1 keeps Overview and Planner apart when the sidebar is collapsed to icons. */}
+            {/* gap-1 keeps the buttons apart when the sidebar is collapsed to icons. */}
             <SidebarMenu className="gap-1">
               <SidebarMenuItem className="mb-2">
                 <SidebarMenuButton
@@ -155,16 +155,17 @@ export function AppSidebar({ runs: initial = [], user = null }: { runs?: Sidebar
                         </SidebarMenuSubButton>
                       </SidebarMenuSubItem>
                     ))}
-                    <SidebarMenuSubItem>
-                      <SidebarMenuSubButton asChild isActive={path === "/runs"} size="sm" className="h-8 text-muted-foreground">
-                        <Link href="/runs">
-                          <List />
-                          <span>All research runs</span>
-                        </Link>
-                      </SidebarMenuSubButton>
-                    </SidebarMenuSubItem>
                   </SidebarMenuSub>
                 )}
+              </SidebarMenuItem>
+
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={path === "/runs"} tooltip="All research runs">
+                  <Link href="/runs">
+                    <ListChecks />
+                    <span>All research runs</span>
+                  </Link>
+                </SidebarMenuButton>
               </SidebarMenuItem>
 
               <SidebarMenuItem>

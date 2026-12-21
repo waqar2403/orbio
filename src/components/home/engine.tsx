@@ -1,9 +1,7 @@
-import Link from "next/link";
-import { ArrowRight, Globe, type LucideIcon } from "lucide-react";
+import { Globe, type LucideIcon } from "lucide-react";
 import { EngineGlyph } from "@/components/engine-glyph";
 
 export type EngineStep = { icon: LucideIcon; source: string; job: string; detail: string };
-export type EngineStat = { value: string; label: string };
 
 export function Engine({
   eyebrow,
@@ -13,9 +11,6 @@ export function Engine({
   steps,
   inputLabel,
   outputLabel,
-  runLabel,
-  runHref,
-  stats,
 }: {
   eyebrow: string;
   headlineA: string;
@@ -24,9 +19,6 @@ export function Engine({
   steps: EngineStep[];
   inputLabel: string;
   outputLabel: string;
-  runLabel: string;
-  runHref?: string;
-  stats: EngineStat[];
 }) {
   return (
     <section id="engine" aria-labelledby="engine-title" className="relative scroll-mt-14 overflow-hidden bg-engine text-white">
@@ -69,26 +61,6 @@ export function Engine({
           <Endcap icon={<EngineGlyph dot="size-[4px]" tone="white" />} label={outputLabel} accent />
         </div>
 
-        <div className="mt-12 rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <p className="text-sm text-white/70">{runLabel}</p>
-            {runHref && (
-              <Link href={runHref} className="inline-flex items-center gap-1 rounded-full text-sm font-medium text-blue-300 hover:text-blue-200 focus-visible:ring-[3px] focus-visible:ring-blue-300/40 focus-visible:outline-none">
-                Open this run <ArrowRight className="size-3.5" />
-              </Link>
-            )}
-          </div>
-          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
-            {stats.map((s) => (
-              <div key={s.label} className="grid content-start gap-1.5">
-                <dt className="order-2 text-xs text-white/55">{s.label}</dt>
-                <dd className="order-1 font-data text-3xl leading-none font-black text-white tabular-nums">
-                  <StatValue value={s.value} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
       </div>
     </section>
   );
@@ -106,25 +78,6 @@ function Endcap({ icon, label, accent }: { icon: React.ReactNode; label: string;
       <span>{label}</span>
     </div>
   );
-}
-
-// Doto draws ":" as two small crosses, so a time like 7:40 gets two plain dots instead.
-function StatValue({ value }: { value: string }) {
-  return value.split(":").map((part, i) => (
-    <span key={i}>
-      {i > 0 && (
-        <>
-          <span className="sr-only">:</span>
-          {/* An empty inline-block sits on the baseline, so the dots are placed inside it at a third and two thirds of digit height. */}
-          <span aria-hidden className="relative mx-[3px] inline-block h-[0.7em] w-[4px]">
-            <span className="absolute top-[18%] left-0 size-[4px] rounded-full bg-current" />
-            <span className="absolute bottom-[18%] left-0 size-[4px] rounded-full bg-current" />
-          </span>
-        </>
-      )}
-      {part}
-    </span>
-  ));
 }
 
 // Three dots between the input, the steps and the output.

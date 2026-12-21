@@ -1,24 +1,17 @@
 import Link from "next/link";
-import { connection } from "next/server";
-import { Suspense } from "react";
 import { ArrowRight, ExternalLink, FileText, Search, ShieldCheck, SquarePen } from "lucide-react";
 import { OrbioLogo, OrbioMark } from "@/components/brand";
 import { DotOrbit } from "@/components/dot-orbit";
 import { EngineGlyph } from "@/components/engine-glyph";
-import { Engine, type EngineStat, type EngineStep } from "@/components/home/engine";
+import { Engine, type EngineStep } from "@/components/home/engine";
 import { Formats, type FormatItem } from "@/components/home/formats";
 import { Showcase } from "@/components/home/showcase";
 import { Compare, QueryPlan } from "@/components/home/widgets";
 import { PlatformIcon } from "@/components/platform-icon";
-import { runExists } from "@/lib/store";
 import type { Platform } from "@/lib/types";
 
 const PRIMARY =
   "inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-[15px] font-medium text-primary-foreground shadow-[0_8px_24px_-8px_rgba(37,99,235,0.6)] transition-transform hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]";
-// The sample run: a real Standard run on Olostep's own Answers API, 12 Dec 2026.
-// Link to the sample only when its run is available in this installation.
-const SAMPLE_RUN = "555b4425"; // the Linear sample in the demo account
-
 const FEATURES = [
   ["Product facts", "From your site and docs"],
   ["Real conversations", "Social, Q&A, GitHub and reviews"],
@@ -69,13 +62,6 @@ const STEPS: EngineStep[] = [
     job: "Create the content",
     detail: "Orbio writes as many posts as you ask for, each from a different angle, in the tone you pick for each network. Every post is checked before you see it, and any that falls short is written again.",
   },
-];
-
-const RUN_STATS: EngineStat[] = [
-  { value: "65", label: "Conversations found" },
-  { value: "12/12", label: "Quotes verified" },
-  { value: "4", label: "Buyer problems found" },
-  { value: "9:38", label: "Minutes, start to finish" },
 ];
 
 const FORMAT_ITEMS: FormatItem[] = [
@@ -131,7 +117,7 @@ function TwoTone({ a, b, className }: { a: string; b: string; className?: string
   );
 }
 
-function HomeEngine({ sampleHref }: { sampleHref?: string }) {
+function HomeEngine() {
   return (
     <Engine
       eyebrow="The engine"
@@ -141,17 +127,8 @@ function HomeEngine({ sampleHref }: { sampleHref?: string }) {
       steps={STEPS}
       inputLabel="Your product URL"
       outputLabel="Posts ready for review"
-      runLabel="Results from one Standard run"
-      runHref={sampleHref}
-      stats={RUN_STATS}
     />
   );
-}
-
-async function LiveHomeEngine() {
-  await connection();
-  const hasSample = await runExists(SAMPLE_RUN);
-  return <HomeEngine sampleHref={hasSample ? `/runs/${SAMPLE_RUN}` : undefined} />;
 }
 
 export default function Home() {
@@ -249,9 +226,7 @@ export default function Home() {
         </section>
 
         {/* Engine */}
-        <Suspense fallback={<HomeEngine />}>
-          <LiveHomeEngine />
-        </Suspense>
+        <HomeEngine />
 
         {/* Research */}
         <section id="research" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-24 text-center sm:px-8 sm:py-32">

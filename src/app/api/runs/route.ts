@@ -22,6 +22,7 @@ export async function GET() {
     createdAt: r.createdAt,
     status: r.status,
     name: r.brief?.name ?? hostname(r.input.productUrl),
+    domain: hostname(r.input.productUrl),
     feature: r.input.feature,
     stories: r.stories?.length ?? 0,
   }));

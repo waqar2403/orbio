@@ -12,7 +12,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
       <AppSidebar
-        runs={runs.map((r) => ({ id: r.id, name: r.brief?.name ?? hostname(r.input.productUrl), feature: r.input.feature, status: r.status }))}
+        runs={runs.map((r) => ({ id: r.id, name: r.brief?.name ?? hostname(r.input.productUrl), domain: hostname(r.input.productUrl), feature: r.input.feature, status: r.status }))}
         user={session && !session.open ? { email: session.email, demo: !!session.demo } : null}
       />
       <SidebarInset className="min-w-0">{children}</SidebarInset>

@@ -24,8 +24,9 @@ import {
 import { cn } from "@/lib/utils";
 import type { Run } from "@/lib/types";
 import { OrbioMark, Wordmark } from "./brand";
+import { ProductLogo } from "./product-logo";
 
-export type SidebarRun = { id: string; name: string; feature: string; status: Run["status"] };
+export type SidebarRun = { id: string; name: string; domain: string; feature: string; status: Run["status"] };
 export type SidebarUser = { email: string; demo: boolean } | null;
 
 // Sent when a run on screen finishes, so the sidebar shows it straight away.
@@ -136,13 +137,16 @@ export function AppSidebar({ runs: initial = [], user = null }: { runs?: Sidebar
                       <SidebarMenuSubItem key={r.id}>
                         <SidebarMenuSubButton asChild isActive={path === `/runs/${r.id}`} className="h-auto items-start py-1.5">
                           <Link href={`/runs/${r.id}`} title={`${r.name}: ${r.feature}`}>
-                            <span
-                              aria-hidden
-                              className={cn(
-                                "mt-1.5 size-1.5 shrink-0 rounded-full",
-                                r.status === "running" ? "animate-dot bg-brand" : r.status === "failed" ? "bg-destructive" : r.status === "abstained" ? "bg-amber-500" : "bg-brand/40",
+                            {/* The product's icon. A run that failed or found too little evidence keeps its red or amber dot on the corner. */}
+                            <span className="relative mt-0.5 shrink-0">
+                              <ProductLogo domain={r.domain} name={r.name} className="size-6 rounded-md text-[11px]" />
+                              {(r.status === "failed" || r.status === "abstained") && (
+                                <span
+                                  aria-hidden
+                                  className={cn("absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ring-sidebar", r.status === "failed" ? "bg-destructive" : "bg-amber-500")}
+                                />
                               )}
-                            />
+                            </span>
                             <span className="grid min-w-0 leading-tight">
                               <span className="truncate">{r.name}</span>
                               <span className="truncate text-xs text-muted-foreground">{r.feature}</span>

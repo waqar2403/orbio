@@ -87,7 +87,7 @@ export function Showcase() {
               <span className="size-2.5 rounded-full bg-border" />
               <span className="size-2.5 rounded-full bg-border" />
             </span>
-            <span className="mx-auto rounded-md bg-background px-3 py-0.5 font-mono text-[11px] text-muted-foreground">localhost:3210/runs/d2716580</span>
+            <span className="mx-auto rounded-md bg-background px-3 py-0.5 font-mono text-[11px] text-muted-foreground">orbio.waqar.live/runs/d2716580</span>
           </div>
           <div className="grid min-h-[420px] grid-cols-1 md:grid-cols-[188px_minmax(0,1fr)]">
             <aside className="hidden border-r bg-sidebar p-3 md:block" aria-hidden>

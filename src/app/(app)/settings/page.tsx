@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Check, Circle } from "lucide-react";
 import { PageBody, PageHeader, PageTitle } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
+import { OlostepMark } from "@/components/olostep-mark";
 import { BrandIcon } from "@/components/platform-icon";
 import type { BrandId } from "@/lib/brand-icons";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,7 +29,9 @@ async function Connections() {
           <li key={s.env} className="grid gap-3 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                {LOGO[s.env] ? (
+                {s.env === "OLOSTEP_API_KEY" ? (
+                  <OlostepMark className="size-7 shrink-0" />
+                ) : LOGO[s.env] ? (
                   <span className="grid size-7 place-items-center rounded-md border bg-background">
                     <BrandIcon id={LOGO[s.env]!} className="size-4" />
                   </span>
